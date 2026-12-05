@@ -10,5 +10,6 @@
     <color name="colorPrimaryDark">@color/vela_background</color>
     <color name="colorAccent">@color/vela_accent</color>
     <color name="vela_brand">#0B1220</color>
-    <color name="ic_launcher_background">@color/vela_brand</color>
+    <!-- Same navy as the site icon (site/icon.png) so the launcher mark matches it exactly. -->
+    <color name="ic_launcher_background">#0A1124</color>
 </resources>

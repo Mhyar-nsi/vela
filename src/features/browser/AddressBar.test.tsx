@@ -51,18 +51,18 @@ describe('AddressBar', () => {
 
   it('announces an insecure page', () => {
     render(<AddressBar tab={tab({ url: 'http://example.com/', secure: false })} onSubmit={() => undefined} />);
-    expect(screen.getByLabelText('Not a secure connection')).toBeInTheDocument();
+    expect(screen.getByLabelText('Connection details: not a secure connection')).toBeInTheDocument();
   });
 
   it('announces a secure page and a crashed page differently', () => {
     const { rerender } = render(<AddressBar tab={tab()} onSubmit={() => undefined} />);
-    expect(screen.getByLabelText('Secure HTTPS connection')).toBeInTheDocument();
+    expect(screen.getByLabelText('Connection details: secure HTTPS')).toBeInTheDocument();
     rerender(
       <AddressBar
         tab={tab({ error: { kind: 'ssl', message: 'bad cert', failingUrl: 'https://example.com' } })}
         onSubmit={() => undefined}
       />,
     );
-    expect(screen.getByLabelText('This page has an error')).toBeInTheDocument();
+    expect(screen.getByLabelText('Connection details: this page has an error')).toBeInTheDocument();
   });
 });

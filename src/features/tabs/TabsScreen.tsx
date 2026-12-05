@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Copy, Layers, Plus, Trash2, X } from 'lucide-react';
-import { EmptyState, IconButton, Screen } from '@/components/ui';
+import { Favicon } from '@/components/Favicon';
+import { IconButton, Screen } from '@/components/ui';
 import { selectActiveTab, selectTabCount, useBrowserStore, type TabMeta } from '@/stores/browser.store';
 import { useNavigationStore } from '@/stores/navigation.store';
 import { getDisplayHost } from '@/utils/url';
@@ -31,7 +32,7 @@ export function TabsScreen() {
   const closeTab = useBrowserStore((state) => state.closeTab);
   const closeAllTabs = useBrowserStore((state) => state.closeAllTabs);
   const duplicateTab = useBrowserStore((state) => state.duplicateTab);
-  const createTab = useBrowserStore((state) => state.createTab);
+  const openNewTabInStore = useBrowserStore((state) => state.openNewTab);
   const recentlyClosed = useBrowserStore((state) => state.recentlyClosed);
   const reopen = useBrowserStore((state) => state.reopenRecentlyClosed);
   const clearRecentlyClosed = useBrowserStore((state) => state.clearRecentlyClosed);
@@ -46,10 +47,10 @@ export function TabsScreen() {
     pop();
   };
 
-  // A new tab is created and entered in one step: the plus button is a "start browsing" action,
-  // not a request to add an empty card to this screen.
+  // A new tab is created, entered and focused in one step: the plus button is a "start typing"
+  // action, not a request to add an empty card to this screen.
   const openNewTab = async (): Promise<void> => {
-    await createTab('', { activate: true });
+    await openNewTabInStore();
     pop();
   };
 
@@ -74,23 +75,28 @@ export function TabsScreen() {
         </>
       }
     >
-      <div className="v-tabs-head">
-        <span style={{ fontSize: 12.5, color: 'var(--v-text-3)' }}>
-          Tap to switch · swipe left to close · inactive tabs are suspended
-        </span>
-      </div>
+      {tabs.length > 0 ? (
+        <div className="v-tabs-head">
+          <span style={{ fontSize: 12.5, color: 'var(--v-text-3)' }}>
+            Tap to switch · swipe left to close · inactive tabs are suspended
+          </span>
+        </div>
+      ) : null}
 
       {tabs.length === 0 ? (
-        <EmptyState
-          icon={<Layers size={22} />}
-          title="No open tabs"
-          description="Open a new tab to start browsing."
-          action={
-            <button type="button" className="v-btn v-btn--primary" onClick={() => void openNewTab()}>
-              New tab
-            </button>
-          }
-        />
+        <div className="v-tabs-empty" data-testid="tabs-empty">
+          <button
+            type="button"
+            className="v-tabs-empty__add"
+            aria-label="Open a new tab"
+            data-testid="tabs-empty-add"
+            onClick={() => void openNewTab()}
+          >
+            <Plus size={26} strokeWidth={2.2} />
+          </button>
+          <p className="v-tabs-empty__title">No open tabs</p>
+          <p className="v-tabs-empty__hint">Tap + to open a tab and type an address</p>
+        </div>
       ) : (
         <div className="v-tabs-grid">
           {tabs.map((tab) => (
@@ -144,9 +150,7 @@ export function TabsScreen() {
                 <TabPreview tab={tab} />
               </div>
               <div className="v-tab-card__meta">
-                <span className="v-favicon v-favicon--empty" aria-hidden="true">
-                  {(tab.title || '?').slice(0, 1).toUpperCase()}
-                </span>
+                <Favicon url={tab.url} iconUrl={tab.faviconUrl} label={tab.title} />
                 <span className="v-tab-card__title">{tab.title || getDisplayHost(tab.url) || 'New tab'}</span>
                 <button
                   type="button"

@@ -4,6 +4,7 @@ import {
   Database,
   Globe,
   Info,
+  Monitor,
   Palette,
   Plus,
   Search,
@@ -28,6 +29,9 @@ export function SettingsScreen() {
   const notify = useBrowserStore((state) => state.notify);
   const engineKind = useBrowserStore((state) => state.engineKind);
   const capabilities = useBrowserStore((state) => state.capabilities);
+  const remoteDebugging = useBrowserStore((state) => state.remoteDebugging);
+  const setRemoteDebugging = useBrowserStore((state) => state.setRemoteDebugging);
+  const openHomeEditor = useBrowserStore((state) => state.openHomeEditor);
   const [homeDraft, setHomeDraft] = useState(preferences.homePage);
   const [uaDraft, setUaDraft] = useState(preferences.customUserAgent);
   const [engineSheet, setEngineSheet] = useState(false);
@@ -38,12 +42,14 @@ export function SettingsScreen() {
   const activeEngine = resolveSearchEngine(preferences);
 
   const saveHome = (): void => {
-    if (!isHttpUrl(homeDraft.trim())) {
-      notify('Home page must be a valid http(s) URL', 'warning');
+    const value = homeDraft.trim();
+    // An empty home page is the start page; that is the default and a valid choice.
+    if (value.length > 0 && !isHttpUrl(value)) {
+      notify('Home page must be a valid http(s) URL, or empty for the start page', 'warning');
       return;
     }
-    void update({ homePage: homeDraft.trim() });
-    notify('Home page saved');
+    void update({ homePage: value });
+    notify(value.length === 0 ? 'Home button now opens the start page' : 'Home page saved');
   };
 
   const addEngine = (): void => {
@@ -153,6 +159,7 @@ export function SettingsScreen() {
               value={homeDraft}
               onChange={(event) => setHomeDraft(event.target.value)}
               onBlur={saveHome}
+              placeholder="Empty = start page"
               aria-label="Home page"
               autoCapitalize="none"
               spellCheck={false}
@@ -161,7 +168,17 @@ export function SettingsScreen() {
               Save
             </button>
           </div>
+          <span className="v-row__sub">
+            Leave empty to use the search start page, or enter a site to open it with the home
+            button.
+          </span>
         </div>
+        <Row
+          icon={<Monitor size={16} />}
+          title="Customize home page"
+          subtitle="Shortcuts and folders on the new-tab screen"
+          onClick={() => openHomeEditor('shortcuts')}
+        />
         <SelectField
           label="Maximum open tabs"
           value={preferences.maxTabs}
@@ -296,6 +313,13 @@ export function SettingsScreen() {
           checked={preferences.networkCaptureEnabled}
           onChange={(networkCaptureEnabled) => void update({ networkCaptureEnabled })}
           disabled={!preferences.devToolsEnabled}
+        />
+        <ToggleRow
+          title="Remote debugging (chrome://inspect)"
+          subtitle="Lets desktop Chrome attach to tabs over USB. Off is safer on shared devices."
+          checked={remoteDebugging}
+          onChange={(enabled) => void setRemoteDebugging(enabled)}
+          disabled={engineKind !== 'native'}
         />
         <SelectField
           label="Console buffer per tab"
@@ -433,7 +457,7 @@ export function SettingsScreen() {
               onClick={() => {
                 void reset().then(() => {
                   setConfirmReset(false);
-                  setHomeDraft(preferences.homePage);
+                  setHomeDraft(useSettingsStore.getState().preferences.homePage);
                   notify('Settings reset');
                 });
               }}

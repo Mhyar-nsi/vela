@@ -5,6 +5,7 @@ import android.os.Build
 import android.util.Log
 import android.webkit.WebView
 import dev.vela.browser.browser.ProcessUtils
+import dev.vela.browser.browser.RemoteDebugging
 import java.io.File
 
 /**
@@ -29,8 +30,9 @@ class VelaApplication : Application() {
             Log.i(TAG, "Private WebView profile initialised")
         }
 
-        // Remote debugging of page WebViews is a debug-only capability.
-        WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
+        // Remote debugging (chrome://inspect) follows the stored setting. Debug builds default
+        // to on; release builds default to off but can opt in from Settings.
+        RemoteDebugging.apply(this)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             WebView.startSafeBrowsing(this) { initialized ->

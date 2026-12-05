@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { Lock, TriangleAlert, Globe, Search, X } from 'lucide-react';
 import { getAddressBarValue } from '@/utils/url';
-import type { TabMeta } from '@/stores/browser.store';
+import { useBrowserStore, type TabMeta } from '@/stores/browser.store';
 
 export interface AddressBarProps {
   tab: TabMeta | null;
   onSubmit: (input: string) => void;
   onFocusChange?: (focused: boolean) => void;
+  /** Incrementing counter that asks the field to take focus (new tab flow). */
+  focusToken?: number;
 }
 
 const securityState = (tab: TabMeta | null): 'secure' | 'insecure' | 'error' => {
@@ -20,7 +22,7 @@ const securityState = (tab: TabMeta | null): 'secure' | 'insecure' | 'error' => 
  * focused the user's draft is authoritative; when it is blurred the value snaps back to the
  * tab's real URL so a cancelled edit never looks like a navigation.
  */
-export function AddressBar({ tab, onSubmit, onFocusChange }: AddressBarProps) {
+export function AddressBar({ tab, onSubmit, onFocusChange, focusToken }: AddressBarProps) {
   const [focused, setFocused] = useState(false);
   const [draft, setDraft] = useState('');
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -30,6 +32,16 @@ export function AddressBar({ tab, onSubmit, onFocusChange }: AddressBarProps) {
   useEffect(() => {
     if (!focused) setDraft(getAddressBarValue(url));
   }, [url, focused]);
+
+  // A new tab lands here with the cursor already in the field, the way Chrome does it.
+  useEffect(() => {
+    if (!focusToken) return;
+    const frame = window.requestAnimationFrame(() => {
+      inputRef.current?.focus({ preventScroll: true });
+      inputRef.current?.select();
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [focusToken]);
 
   const state = securityState(tab);
   const securityIcon =
@@ -53,23 +65,32 @@ export function AddressBar({ tab, onSubmit, onFocusChange }: AddressBarProps) {
       }}
       role="search"
     >
-      <span
-        className={`v-addressbar__security ${
-          state === 'secure' ? '' : state === 'error' ? 'v-addressbar__security--error' : 'v-addressbar__security--warn'
-        }`}
-        aria-label={
-          state === 'secure'
-            ? 'Secure HTTPS connection'
-            : state === 'error'
-              ? 'This page has an error'
-              : 'Not a secure connection'
-        }
-        title={
-          state === 'secure' ? 'HTTPS' : state === 'error' ? 'Page error' : 'Insecure or internal page'
-        }
-      >
-        {isEmptyTab ? <Search size={16} strokeWidth={2.1} /> : securityIcon}
-      </span>
+      {isEmptyTab ? (
+        <span className="v-addressbar__security" aria-hidden="true">
+          <Search size={16} strokeWidth={2.1} />
+        </span>
+      ) : (
+        <button
+          type="button"
+          className={`v-addressbar__security v-addressbar__security--button ${
+            state === 'secure' ? '' : state === 'error' ? 'v-addressbar__security--error' : 'v-addressbar__security--warn'
+          }`}
+          aria-label={
+            state === 'secure'
+              ? 'Connection details: secure HTTPS'
+              : state === 'error'
+                ? 'Connection details: this page has an error'
+                : 'Connection details: not a secure connection'
+          }
+          title={
+            state === 'secure' ? 'Connection is secure' : state === 'error' ? 'Page error' : 'Not secure'
+          }
+          data-testid="site-info"
+          onClick={() => void useBrowserStore.getState().openSiteInfo()}
+        >
+          {securityIcon}
+        </button>
+      )}
       <input
         ref={inputRef}
         className="v-addressbar__input"

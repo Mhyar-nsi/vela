@@ -5,6 +5,8 @@ import type {
   ClosedTab,
   DownloadItem,
   HistoryEntry,
+  HomeFolder,
+  HomeShortcut,
   SitePermissionRecord,
   TabRecord,
   ConsoleEntry,
@@ -31,6 +33,8 @@ export class VelaDatabase extends Dexie {
   sitePermissions!: Table<SitePermissionRecord, string>;
   preferences!: Table<PreferenceRow, string>;
   consoleArchive!: Table<ConsoleEntry, string>;
+  homeShortcuts!: Table<HomeShortcut, string>;
+  homeFolders!: Table<HomeFolder, string>;
 
   constructor(name = 'vela-browser') {
     super(name);
@@ -44,6 +48,12 @@ export class VelaDatabase extends Dexie {
       sitePermissions: 'origin, updatedAt',
       preferences: 'key',
       consoleArchive: 'id, tabId, timestamp',
+    });
+    // The new-tab page is user-configurable like any browser home screen: shortcuts that can
+    // be grouped into folders, independent from bookmarks.
+    this.version(2).stores({
+      homeShortcuts: 'id, folderId, createdAt, order',
+      homeFolders: 'id, createdAt, order',
     });
   }
 }

@@ -94,6 +94,8 @@ describe('native contract', () => {
       isPrivate: false,
       processName: 'dev.vela.browser',
       androidSdk: 36,
+      remoteDebugging: true,
+      fullscreen: false,
       insets: { top: 24, bottom: 48, left: 0, right: 0, keyboard: 0 },
     });
     expect(parsed.success).toBe(true);

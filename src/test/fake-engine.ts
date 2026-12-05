@@ -97,6 +97,16 @@ export class FakeEngine implements BrowserEngine {
   async capturePreview(): Promise<{ dataUrl: string | null; width: number; height: number }> {
     return { dataUrl: null, width: 0, height: 0 };
   }
+  async captureScreenshot(): Promise<{ dataUrl: string | null; width: number; height: number }> {
+    return { dataUrl: null, width: 0, height: 0 };
+  }
+  async exitFullscreen(): Promise<void> {
+    this.record('exitFullscreen');
+  }
+  async setRemoteDebugging(enabled: boolean): Promise<boolean> {
+    this.record('setRemoteDebugging', enabled);
+    return enabled;
+  }
   async getBrowserInfo() {
     return BrowserInfoSchema.parse({
       url: '',
@@ -114,6 +124,8 @@ export class FakeEngine implements BrowserEngine {
       isPrivate: this.isPrivate,
       processName: 'dev.vela.browser',
       androidSdk: 36,
+      remoteDebugging: true,
+      fullscreen: false,
       insets: { top: 0, bottom: 0, left: 0, right: 0, keyboard: 0 },
     });
   }

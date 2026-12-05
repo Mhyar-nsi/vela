@@ -3,6 +3,9 @@ import type { VelaDatabase } from './db';
 
 const KEY = 'preferences';
 
+/** The shipped default before the new-tab page became the home page. */
+const LEGACY_DEFAULT_HOME = 'https://developer.android.com/';
+
 /**
  * Preferences are stored as one JSON document so a partially-written update can never leave
  * two conflicting settings behind. Reads validate with Zod and fall back to defaults if the
@@ -20,7 +23,11 @@ export class PreferencesRepository {
         console.warn('[preferences] invalid stored document, falling back to defaults', parsed.error.message);
         return DEFAULT_PREFERENCES;
       }
-      return { ...DEFAULT_PREFERENCES, ...parsed.data };
+      const merged = { ...DEFAULT_PREFERENCES, ...parsed.data };
+      // Users who never chose a home page still carry the old hard-coded default; treat it as
+      // "start page" so the update gives them the search home screen they expect.
+      if (merged.homePage === LEGACY_DEFAULT_HOME) merged.homePage = '';
+      return merged;
     } catch {
       return DEFAULT_PREFERENCES;
     }

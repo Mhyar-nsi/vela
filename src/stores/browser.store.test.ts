@@ -57,15 +57,26 @@ describe('browser controller', () => {
     expect(useBrowserStore.getState().notice?.tone).toBe('warning');
   });
 
-  it('replaces the last closed tab with a fresh empty tab', async () => {
+  it('leaves the browser empty when the last tab is closed', async () => {
     await boot();
     const tabId = useBrowserStore.getState().tabs[0]?.id;
     expect(tabId).toBeDefined();
     await useBrowserStore.getState().closeTab(tabId as string);
     const state = useBrowserStore.getState();
-    expect(state.tabs).toHaveLength(1);
-    expect(state.tabs[0]?.id).not.toBe(tabId);
-    expect(state.tabs[0]?.url).toBe('');
+    // No replacement tab is invented; the empty state offers a new tab instead.
+    expect(state.tabs).toHaveLength(0);
+    expect(state.activeTabId).toBeNull();
+  });
+
+  it('opens an empty tab and asks the address field for focus', async () => {
+    await boot();
+    const before = useBrowserStore.getState();
+    await useBrowserStore.getState().openNewTab();
+    const state = useBrowserStore.getState();
+    expect(state.tabs).toHaveLength(before.tabs.length + 1);
+    const opened = state.tabs.find((entry) => entry.id === state.activeTabId);
+    expect(opened?.url).toBe('');
+    expect(state.addressFocusToken).toBe(before.addressFocusToken + 1);
   });
 
   it('keeps tab metadata when the native side about:suspends it', async () => {

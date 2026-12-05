@@ -15,9 +15,9 @@
     "test:e2e": "playwright test",
     "android:sync": "npm run build && cap sync android",
     "android:open": "cap open android",
-    "android:build:debug": "npm run android:sync && cd android && ./gradlew assembleDebug",
-    "android:build:release": "npm run android:sync && cd android && ./gradlew bundleRelease assembleRelease",
-    "android:test": "cd android && ./gradlew testDebugUnitTest"
+    "android:build:debug": "npm run android:sync && node scripts/gradle.mjs assembleDebug",
+    "android:build:release": "npm run android:sync && node scripts/gradle.mjs bundleRelease assembleRelease",
+    "android:test": "node scripts/gradle.mjs testDebugUnitTest"
   },
   "dependencies": {
     "@capacitor/android": "9.1.0",

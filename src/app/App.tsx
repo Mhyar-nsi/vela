@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { App as Framework7App } from 'framework7-react';
 import { App as CapacitorApp } from '@capacitor/app';
@@ -11,6 +11,7 @@ import { useSettingsStore } from '@/stores/settings.store';
 import { BrowserScreen } from '@/features/browser/BrowserScreen';
 import { LongPressSheet } from '@/features/browser/LongPressSheet';
 import { NoticeToast } from '@/features/browser/NoticeToast';
+import { HomeEditorSheet } from '@/features/browser/HomeEditorSheet';
 import { PermissionSheet } from '@/features/browser/PermissionSheet';
 import { TabsScreen } from '@/features/tabs/TabsScreen';
 import { BookmarksScreen } from '@/features/bookmarks/BookmarksScreen';
@@ -20,6 +21,7 @@ import { DevToolsScreen } from '@/features/developer-tools/DevToolsScreen';
 import { SettingsScreen } from '@/features/settings/SettingsScreen';
 import { PrivacyScreen } from '@/features/privacy/PrivacyScreen';
 import { SiteSettingsScreen } from '@/features/privacy/SiteSettingsScreen';
+import { ExtensionsScreen } from '@/features/extensions/ExtensionsScreen';
 
 function BootScreen({ message }: { message: string }) {
   return (
@@ -88,8 +90,17 @@ function Shell() {
   const starting = useBrowserStore((state) => state.starting);
   const fatalError = useBrowserStore((state) => state.fatalError);
   const theme = useSettingsStore((state) => state.preferences.theme);
+  const homeEditorOpen = useBrowserStore((state) => state.homeEditorOpen);
+  const homeEditorMode = useBrowserStore((state) => state.homeEditorMode);
 
   useTheme(theme);
+
+  // Screens are React, but the page is a native view above the document. Locking the surface
+  // in a layout effect (before the new screen paints) is what makes Tabs, Settings and the
+  // developer tools open reliably instead of staying behind a still-visible page.
+  useLayoutEffect(() => {
+    void useBrowserStore.getState().setSurfaceBlocked(screen !== 'browser');
+  }, [screen]);
 
   useEffect(() => {
     void useBrowserStore.getState().initialize();
@@ -102,12 +113,20 @@ function Shell() {
       state.setMenuOpen(false);
       return;
     }
+    if (state.siteInfoOpen) {
+      state.closeSiteInfo();
+      return;
+    }
     if (state.pendingPermission) {
       void state.respondToPermission(false, false);
       return;
     }
     if (state.longPress) {
       state.dismissLongPress();
+      return;
+    }
+    if (state.fullscreen) {
+      void state.exitFullscreen();
       return;
     }
     const navigation = useNavigationStore.getState();
@@ -160,11 +179,17 @@ function Shell() {
             {screen === 'settings' ? <SettingsScreen /> : null}
             {screen === 'privacy' ? <PrivacyScreen /> : null}
             {screen === 'site-settings' ? <SiteSettingsScreen /> : null}
+            {screen === 'extensions' ? <ExtensionsScreen /> : null}
           </motion.div>
         ) : null}
       </AnimatePresence>
       <PermissionSheet />
       <LongPressSheet />
+      <HomeEditorSheet
+        open={homeEditorOpen}
+        initialMode={homeEditorMode}
+        onClose={() => useBrowserStore.getState().closeHomeEditor()}
+      />
       <NoticeToast />
     </div>
   );

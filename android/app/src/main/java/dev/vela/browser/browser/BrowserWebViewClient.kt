@@ -25,6 +25,14 @@ class BrowserWebViewClient(
     private val networkCapture: NetworkCaptureController,
 ) : WebViewClient() {
 
+    /**
+     * Whether the current document has actually painted something. WebView only calls
+     * [onPageCommitVisible] when real page content is being drawn, never for its own error page,
+     * which is what lets a failed request be told apart from a working page whose request failed
+     * afterwards (a DNS hiccup while restoring a session, an aborted redirect, a flaky reload).
+     */
+    private var pageCommitted = false
+
     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
         return session.handleNavigation(tab, request.url)
     }
@@ -33,8 +41,13 @@ class BrowserWebViewClient(
         tab.url = url ?: tab.url
         tab.loading = true
         tab.progress = 5
+        pageCommitted = false
         tab.clearError()
         emitState()
+    }
+
+    override fun onPageCommitVisible(view: WebView, url: String?) {
+        pageCommitted = true
     }
 
     override fun onPageFinished(view: WebView, url: String?) {
@@ -42,6 +55,9 @@ class BrowserWebViewClient(
         tab.loading = false
         tab.progress = 100
         tab.title = view.title.orEmpty()
+        // A page that finished painting is not a failed page, even if a request for it failed
+        // earlier (this is what used to leave a red error pip on a perfectly rendered page).
+        if (pageCommitted && tab.errorKind != null) tab.clearError()
         emitState()
         session.onPageFinished(tab)
     }
@@ -103,8 +119,22 @@ class BrowserWebViewClient(
     ) {
         if (!request.isForMainFrame) return
         val description = error.description?.toString() ?: "The page could not be loaded"
+        val failingUrl = request.url?.toString()
+        if (pageCommitted && !tab.loading && failingUrl == tab.url) {
+            // The document is already on screen. Keep it and report the failure as a console
+            // warning instead of turning a working page into an error page.
+            events.emit("console") {
+                put("tabId", tab.id)
+                put("level", "warning")
+                put("message", "Navigation failed: $description")
+                put("timestamp", System.currentTimeMillis())
+                put("sourceUrl", nullableJson(failingUrl))
+                put("line", null)
+            }
+            return
+        }
         tab.loading = false
-        tab.setError("network", description, request.url?.toString())
+        tab.setError("network", description, failingUrl)
         emitState()
         events.emit("page:error") {
             put("tabId", tab.id)

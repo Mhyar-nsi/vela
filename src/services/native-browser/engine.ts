@@ -1,4 +1,11 @@
-import type { ClearDataCommand, DownloadRecord, PageSourceResult, PreviewResult, EvaluateResult } from '@/schemas/native';
+import type {
+  ClearDataCommand,
+  DownloadRecord,
+  PageSourceResult,
+  PreviewResult,
+  EvaluateResult,
+  ScreenshotResult,
+} from '@/schemas/native';
 
 export type {
   ClearDataCommand,
@@ -6,6 +13,7 @@ export type {
   PageSourceResult,
   PreviewResult,
   EvaluateResult,
+  ScreenshotResult,
 } from '@/schemas/native';
 export type { NetworkEntry } from '@/schemas/native';
 
@@ -82,6 +90,23 @@ export interface SitePermissionRecord {
   updatedAt: number;
 }
 
+export interface HomeFolder {
+  id: string;
+  name: string;
+  createdAt: number;
+  /** Position on the new-tab grid; lower comes first. */
+  order: number;
+}
+
+export interface HomeShortcut {
+  id: string;
+  title: string;
+  url: string;
+  folderId: string | null;
+  createdAt: number;
+  order: number;
+}
+
 export interface ConsoleEntry {
   id: string;
   tabId: string;
@@ -103,7 +128,8 @@ export type ScreenId =
   | 'devtools'
   | 'settings'
   | 'privacy'
-  | 'site-settings';
+  | 'site-settings'
+  | 'extensions';
 
 export type EngineKind = 'native' | 'web';
 
@@ -167,6 +193,12 @@ export interface BrowserEngine {
   getPageSource(tabId: string, mode: 'dom' | 'original'): Promise<PageSourceResult>;
   evaluateJavaScript(tabId: string, code: string): Promise<EvaluateResult>;
   capturePreview(tabId: string): Promise<PreviewResult>;
+  /** Full-resolution PNG of the page, for pixel-level tools. */
+  captureScreenshot(tabId: string): Promise<ScreenshotResult>;
+  /** Leaves a page-owned fullscreen surface and restores the browser chrome. */
+  exitFullscreen(): Promise<void>;
+  /** Enables/disables chrome://inspect for this app (persisted natively). */
+  setRemoteDebugging(enabled: boolean): Promise<boolean>;
   getBrowserInfo(): Promise<import('@/schemas/native').BrowserInfo>;
   clearBrowsingData(command: ClearDataCommand): Promise<void>;
   /** Clears the site's web storage (localStorage, IndexedDB, …) for one origin. */

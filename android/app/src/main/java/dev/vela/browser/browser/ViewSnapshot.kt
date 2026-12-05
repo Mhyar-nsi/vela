@@ -22,6 +22,81 @@ import java.io.ByteArrayOutputStream
  */
 object ViewSnapshot {
 
+    /**
+     * Captures the current frame at native resolution as a PNG. Used by the colour picker and
+     * the element inspector, which need the exact pixels and no compression artefacts.
+     */
+    fun captureFullResolution(
+        activity: Activity,
+        view: View,
+        callback: (String?, Int, Int) -> Unit,
+    ) {
+        val width = view.width
+        val height = view.height
+        if (width <= 0 || height <= 0 || !view.isAttachedToWindow) {
+            callback(null, 0, 0)
+            return
+        }
+        val location = IntArray(2)
+        view.getLocationInWindow(location)
+        val source = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val region = Rect(location[0], location[1], location[0] + width, location[1] + height)
+        val finish = { success: Boolean ->
+            if (success) {
+                deliverPng(source, callback)
+            } else {
+                source.recycle()
+                val fallback = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                runCatching { view.draw(Canvas(fallback)) }
+                    .onSuccess { deliverPng(fallback, callback) }
+                    .onFailure {
+                        fallback.recycle()
+                        callback(null, 0, 0)
+                    }
+            }
+        }
+        try {
+            PixelCopy.request(
+                activity.window,
+                region,
+                source,
+                { result -> finish(result == PixelCopy.SUCCESS) },
+                Handler(Looper.getMainLooper()),
+            )
+        } catch (_: Throwable) {
+            finish(false)
+        }
+    }
+
+    private fun deliverPng(source: Bitmap, callback: (String?, Int, Int) -> Unit) {
+        try {
+            // A full-height phone page is ~1440 × 2600 device pixels. Sending that as base64
+            // across the bridge freezes the UI briefly, so the capture is capped at a height
+            // that still resolves individual UI pixels.
+            val cap = 1600f
+            val scaled = if (source.height > cap) {
+                val ratio = cap / source.height
+                Bitmap.createScaledBitmap(
+                    source,
+                    (source.width * ratio).coerceAtLeast(1f).toInt(),
+                    (source.height * ratio).coerceAtLeast(1f).toInt(),
+                    true,
+                )
+            } else {
+                source
+            }
+            val stream = ByteArrayOutputStream()
+            scaled.compress(Bitmap.CompressFormat.PNG, 100, stream)
+            val encoded = Base64.encodeToString(stream.toByteArray(), Base64.NO_WRAP)
+            callback("data:image/png;base64,$encoded", scaled.width, scaled.height)
+            if (scaled !== source) scaled.recycle()
+        } catch (_: Throwable) {
+            callback(null, 0, 0)
+        } finally {
+            source.recycle()
+        }
+    }
+
     fun capture(
         activity: Activity,
         view: View,

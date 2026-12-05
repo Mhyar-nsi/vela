@@ -70,8 +70,28 @@ interface BrowserState {
   tabs: TabMeta[];
   activeTabId: string | null;
   overlayVisible: boolean;
+  /**
+   * True while a React screen (tabs, settings, devtools…) is on top of the browser. The
+   * native WebView paints above the document, so this is the single lock that guarantees a
+   * pushed screen can never be covered by a page — even if a stale layout measurement or a
+   * page fullscreen request arrives afterwards.
+   */
+  surfaceBlocked: boolean;
+  /** A page currently owns a native fullscreen surface (usually a video). */
+  fullscreen: boolean;
+  remoteDebugging: boolean;
+  /**
+   * Bumped whenever the address field should take focus (a new tab was just opened).
+   * A counter instead of a boolean so repeated requests each trigger the effect.
+   */
+  addressFocusToken: number;
   /** Menu sheet visibility lives here so the Android back button can close it. */
   menuOpen: boolean;
+  /** Page-info sheet opened from the icon at the left of the address bar. */
+  siteInfoOpen: boolean;
+  /** Home-page editor sheet (shortcuts and folders), reachable from the menu and settings. */
+  homeEditorOpen: boolean;
+  homeEditorMode: 'shortcuts' | 'folders';
   insets: { top: number; bottom: number; left: number; right: number; keyboard: number };
   online: boolean;
   pendingPermission: PendingPermission | null;
@@ -83,6 +103,9 @@ interface BrowserState {
 
   initialize: () => Promise<void>;
   createTab: (url?: string, options?: { activate?: boolean }) => Promise<string>;
+  /** Opens a fresh tab and puts the cursor in its address field, ready for typing. */
+  openNewTab: () => Promise<void>;
+  focusAddress: () => void;
   selectTab: (tabId: string) => Promise<void>;
   closeTab: (tabId: string) => Promise<void>;
   closeAllTabs: () => Promise<void>;
@@ -97,12 +120,19 @@ interface BrowserState {
   stopLoading: () => Promise<void>;
   goHome: () => Promise<void>;
   setViewport: (visible: boolean, rect: { x: number; y: number; width: number; height: number }) => Promise<void>;
+  setSurfaceBlocked: (blocked: boolean) => Promise<void>;
+  exitFullscreen: () => Promise<void>;
+  setRemoteDebugging: (enabled: boolean) => Promise<void>;
   /** Captures a still of the active page for tab previews and sheet backdrops. */
   capturePreview: (tabId: string) => Promise<void>;
   toggleDesktopMode: () => Promise<void>;
   respondToPermission: (allow: boolean, remember: boolean) => Promise<void>;
   dismissLongPress: () => void;
   setMenuOpen: (open: boolean) => void;
+  openSiteInfo: () => Promise<void>;
+  closeSiteInfo: () => void;
+  openHomeEditor: (mode?: 'shortcuts' | 'folders') => void;
+  closeHomeEditor: () => void;
   dismissNotice: () => void;
   notify: (message: string, tone?: Notice['tone']) => void;
   refreshInfo: () => Promise<void>;
@@ -298,7 +328,14 @@ export const useBrowserStore = create<BrowserState>((set, get) => {
     tabs: [],
     activeTabId: null,
     overlayVisible: false,
-  menuOpen: false,
+    surfaceBlocked: false,
+    fullscreen: false,
+        remoteDebugging: false,
+    addressFocusToken: 0,
+    menuOpen: false,
+    siteInfoOpen: false,
+    homeEditorOpen: false,
+    homeEditorMode: 'shortcuts',
     insets: { top: 0, bottom: 0, left: 0, right: 0, keyboard: 0 },
     online: true,
     pendingPermission: null,
@@ -335,6 +372,8 @@ export const useBrowserStore = create<BrowserState>((set, get) => {
           capabilities: browserEngine.capabilities,
           isPrivate,
           info,
+          remoteDebugging: info?.remoteDebugging ?? false,
+          fullscreen: info?.fullscreen ?? false,
         });
 
         if (browserEngine.capabilities.downloads) {
@@ -405,6 +444,13 @@ export const useBrowserStore = create<BrowserState>((set, get) => {
         set({ starting: false, initialized: false, fatalError: message });
       }
     },
+
+    openNewTab: async () => {
+      await get().createTab('', { activate: true });
+      get().focusAddress();
+    },
+
+    focusAddress: () => set((state) => ({ addressFocusToken: state.addressFocusToken + 1 })),
 
     createTab: async (url = '', options) => {
       const preferences = useSettingsStore.getState().preferences;
@@ -494,13 +540,13 @@ export const useBrowserStore = create<BrowserState>((set, get) => {
       set({ tabs: remaining });
       if (activeTabId === tabId) {
         const next = remaining[remaining.length - 1];
+        // Closing the last tab leaves the browser empty on purpose: Chrome does not invent a
+        // replacement tab, and the empty state offers a single "new tab" action instead.
         if (next) {
           set({ activeTabId: null });
           await get().selectTab(next.id);
         } else {
           set({ activeTabId: null });
-          const newTab = await get().createTab('', { activate: true });
-          set({ activeTabId: newTab });
         }
       }
       schedulePersist();
@@ -528,15 +574,11 @@ export const useBrowserStore = create<BrowserState>((set, get) => {
         useDevToolsStore.getState().dropTab(tab.id);
       }
       set({ tabs: [], activeTabId: null });
-      if (get().capabilities.downloads) {
-        try {
-          await engine().closeAllTabs();
-        } catch (error) {
-          console.warn('[browser] closeAllTabs failed', error);
-        }
+      try {
+        await engine().closeAllTabs();
+      } catch (error) {
+        console.warn('[browser] closeAllTabs failed', error);
       }
-      const tabId = await get().createTab('', { activate: true });
-      set({ activeTabId: tabId });
       const closed = await repositories.session.listClosed();
       set({ recentlyClosed: closed });
       schedulePersist();
@@ -671,18 +713,87 @@ export const useBrowserStore = create<BrowserState>((set, get) => {
 
     goHome: async () => {
       const preferences = useSettingsStore.getState().preferences;
+      const tab = activeTab();
+      if (!tab) {
+        await get().openNewTab();
+        return;
+      }
+      // An empty home page is the new-tab surface itself — the same page the app opens on.
+      // Navigating away from a real site to it also releases the native WebView, so the
+      // start page is React and never a blank rendered document.
+      if (preferences.homePage.trim().length === 0) {
+        lastRecordedUrl.delete(tab.id);
+        updateTab(tab.id, {
+          url: '',
+          title: 'New tab',
+          faviconUrl: null,
+          progress: 0,
+          loading: false,
+          canGoBack: false,
+          canGoForward: false,
+          secure: false,
+          error: null,
+          previewDataUrl: null,
+        });
+        set({ overlayVisible: false });
+        if (!tab.suspended) {
+          try {
+            await engine().navigate(tab.id, 'about:blank');
+            await engine().setViewport(false, { x: 0, y: 0, width: 0, height: 0 });
+          } catch (error) {
+            console.warn('[browser] could not release the page for the start screen', error);
+          }
+        }
+        schedulePersist();
+        return;
+      }
       await get().navigateTo(preferences.homePage);
     },
 
     capturePreview,
 
     setViewport: async (visible, rect) => {
-      const shouldShow = visible && (activeTab()?.url ?? '') !== '';
+      const shouldShow =
+        visible && !get().surfaceBlocked && !get().fullscreen && (activeTab()?.url ?? '') !== '';
       set({ overlayVisible: shouldShow });
       try {
         await engine().setViewport(shouldShow, rect);
       } catch (error) {
         console.warn('[browser] setViewport failed', error);
+      }
+    },
+
+    setSurfaceBlocked: async (blocked) => {
+      if (get().surfaceBlocked === blocked) return;
+      set({ surfaceBlocked: blocked });
+      if (!blocked) return;
+      // Detach immediately, synchronously with the navigation that asked for it: the native
+      // view runs on the UI thread above the document, so waiting for a layout effect is one
+      // frame in which the page is painted over the screen being opened.
+      set({ overlayVisible: false });
+      try {
+        await engine().setViewport(false, { x: 0, y: 0, width: 0, height: 0 });
+      } catch (error) {
+        console.warn('[browser] could not hide the page surface', error);
+      }
+    },
+
+    exitFullscreen: async () => {
+      try {
+        await engine().exitFullscreen();
+      } catch (error) {
+        console.warn('[browser] could not exit fullscreen', error);
+      }
+      set({ fullscreen: false });
+    },
+
+    setRemoteDebugging: async (enabled) => {
+      try {
+        const applied = await engine().setRemoteDebugging(enabled);
+        set({ remoteDebugging: applied });
+        inform(applied ? 'Remote debugging enabled — connect with chrome://inspect' : 'Remote debugging disabled');
+      } catch (error) {
+        inform(error instanceof Error ? error.message : 'Could not change remote debugging', 'error');
       }
     },
 
@@ -742,6 +853,27 @@ export const useBrowserStore = create<BrowserState>((set, get) => {
 
     setMenuOpen: (menuOpen) => set({ menuOpen }),
 
+    openSiteInfo: async () => {
+      if (get().fullscreen) await get().exitFullscreen();
+      const tab = activeTab();
+      if (tab && tab.url !== '' && !tab.suspended) {
+        // Freeze the page first: the native view has to step aside for the sheet and the still
+        // keeps the panel looking like it belongs to the page underneath.
+        await Promise.race([
+          get().capturePreview(tab.id),
+          new Promise((resolve) => window.setTimeout(resolve, 220)),
+        ]);
+      }
+      await get().setViewport(false, { x: 0, y: 0, width: 0, height: 0 });
+      set({ siteInfoOpen: true });
+    },
+
+    closeSiteInfo: () => set({ siteInfoOpen: false }),
+
+    openHomeEditor: (mode = 'shortcuts') => set({ homeEditorOpen: true, homeEditorMode: mode }),
+
+    closeHomeEditor: () => set({ homeEditorOpen: false }),
+
     dismissNotice: () => set({ notice: null }),
 
     notify: (message, tone = 'info') => inform(message, tone),
@@ -749,7 +881,7 @@ export const useBrowserStore = create<BrowserState>((set, get) => {
     refreshInfo: async () => {
       try {
         const info = await engine().getBrowserInfo();
-        set({ info });
+        set({ info, remoteDebugging: info.remoteDebugging, fullscreen: info.fullscreen });
       } catch (error) {
         console.warn('[browser] info refresh failed', error);
       }
@@ -867,9 +999,9 @@ export const useBrowserStore = create<BrowserState>((set, get) => {
           set({ tabs: remaining });
           if (get().activeTabId === event.tabId) {
             const next = remaining[remaining.length - 1];
+            // The last tab is allowed to leave the browser empty; no replacement is invented.
             set({ activeTabId: null });
             if (next) void get().selectTab(next.id);
-            else void get().createTab('', { activate: true });
           }
           break;
         }
@@ -992,6 +1124,13 @@ export const useBrowserStore = create<BrowserState>((set, get) => {
           if (event.kind === 'ssl') {
             inform('Blocked: the site presented an invalid certificate.', 'error');
           }
+          break;
+        case 'page:fullscreen':
+          // The page took over the screen (video player). The native host owns the surface and
+          // the browser chrome is hidden until the player exits or the user taps the native
+          // close button / presses back.
+          set({ fullscreen: event.active });
+          if (event.active) set({ overlayVisible: false });
           break;
         case 'insets':
           set({

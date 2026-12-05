@@ -10,6 +10,15 @@
   box-sizing: border-box;
 }
 
+/*
+ * Framework7 paints an MD ripple wave on every <button>; on touch it followed the finger and
+ * read as a stray halo inside the menu sheet. The app draws its own pressed states instead.
+ */
+.ripple-wave,
+.touch-highlight {
+  display: none !important;
+}
+
 html,
 body {
   height: 100%;
@@ -183,6 +192,9 @@ body {
   align-items: center;
   justify-content: center;
   gap: 8px;
+  /* Framework7's global button rule sets width:100%; a normal button here should size to its
+     label unless it explicitly opts into --block. */
+  width: auto;
   min-height: 42px;
   padding: 0 16px;
   border: 1px solid var(--v-border-strong);
@@ -455,6 +467,23 @@ body {
   color: var(--v-success);
 }
 
+/* The badge doubles as the page-info button, the way Chrome's lock does. */
+.v-addressbar__security--button {
+  width: 28px;
+  height: 28px;
+  margin-left: -4px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.v-addressbar__security--button:active {
+  background: var(--v-surface-3);
+}
+
 .v-addressbar__security--warn {
   color: var(--v-warn);
 }
@@ -589,6 +618,7 @@ body {
 }
 
 .v-start__brand {
+  flex: 1 1 auto;
   min-width: 0;
 }
 
@@ -607,6 +637,207 @@ body {
   color: var(--v-text-3);
 }
 
+.v-start__section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 22px;
+}
+
+.v-start__section-action {
+  width: auto;
+  border: 0;
+  background: transparent;
+  color: var(--v-accent);
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 4px 6px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.v-start__section-action:active {
+  background: var(--v-accent-soft);
+}
+
+/* Shortcut grid: four columns on a phone, the same rhythm Chrome uses. Long names ellipsise
+   inside a fixed-width cell rather than resizing the grid. */
+.v-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px 8px;
+  padding: 2px 0 4px;
+}
+
+.v-shortcut {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--v-text-2);
+  cursor: pointer;
+}
+
+.v-shortcut__badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  border: 1px solid var(--v-border);
+  background: var(--v-surface);
+  color: var(--v-text);
+  font-size: 21px;
+  font-weight: 650;
+  transition: transform 140ms ease, background-color 140ms ease, border-color 140ms ease;
+}
+
+.v-shortcut:active .v-shortcut__badge {
+  transform: scale(0.95);
+  border-color: var(--v-accent);
+  background: var(--v-surface-2);
+}
+
+.v-shortcut--folder .v-shortcut__badge {
+  color: var(--v-accent);
+  background: var(--v-accent-soft);
+  border-color: transparent;
+}
+
+.v-shortcut--add .v-shortcut__badge {
+  color: var(--v-text-3);
+  border-style: dashed;
+  background: transparent;
+}
+
+.v-shortcut__label {
+  display: block;
+  width: 100%;
+  font-size: 11.5px;
+  font-weight: 550;
+  line-height: 1.25;
+  text-align: center;
+  color: var(--v-text-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.v-suggest {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px dashed var(--v-border-strong);
+  border-radius: var(--v-radius-sm);
+}
+
+.v-suggest__title {
+  margin: 0;
+  font-size: 12px;
+  color: var(--v-text-3);
+}
+
+.v-color-result {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--v-border);
+  border-radius: var(--v-radius-sm);
+  background: var(--v-surface);
+}
+
+.v-color-result code {
+  flex: 1 1 auto;
+  font-family: var(--v-mono);
+  font-size: 14px;
+  color: var(--v-text);
+}
+
+.v-palette {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.v-palette__chip {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 9px;
+  border: 1px solid var(--v-border-strong);
+  cursor: pointer;
+}
+
+.v-stage {
+  position: relative;
+  border: 1px solid var(--v-border);
+  border-radius: var(--v-radius-sm);
+  overflow: hidden;
+  background: #fff;
+}
+
+.v-stage img {
+  display: block;
+  width: 100%;
+  height: auto;
+  cursor: crosshair;
+  touch-action: manipulation;
+}
+
+.v-stage__marker {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.65);
+  pointer-events: none;
+}
+
+.v-toolbar-tabs {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 2px 12px 10px;
+  scrollbar-width: none;
+}
+
+.v-toolbar-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.v-toolbar-tab {
+  display: inline-flex;
+  flex: 0 0 auto;
+  width: auto;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 11px;
+  border: 1px solid var(--v-border);
+  border-radius: var(--v-radius-pill);
+  background: var(--v-surface);
+  color: var(--v-text-2);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.v-toolbar-tab--active {
+  border-color: var(--v-accent);
+  background: var(--v-accent-soft);
+  color: var(--v-accent);
+}
+
 .v-logo {
   display: inline-flex;
   align-items: center;
@@ -614,8 +845,10 @@ body {
   width: 42px;
   height: 42px;
   border-radius: 12px;
-  background: var(--v-text);
-  color: var(--v-bg);
+  /* Same mark as site/icon.png and the Android launcher icon: navy tile, blue V. */
+  background: #0a1124;
+  color: #8ea6ff;
+  box-shadow: inset 0 0 0 1px rgba(142, 166, 255, 0.22);
   font-size: 21px;
   font-weight: 800;
   letter-spacing: -0.04em;
@@ -706,6 +939,11 @@ body {
   color: var(--v-accent);
   font-size: 10px;
   font-weight: 700;
+}
+
+img.v-quick__badge {
+  padding: 2px;
+  object-fit: contain;
 }
 
 .v-tiles {
@@ -896,6 +1134,157 @@ body {
   font-size: 9px;
   font-weight: 700;
   color: var(--v-text-2);
+}
+
+/* Favicons re-used as list row icons keep the row's tile shape but not its padding. */
+img.v-row__icon--favicon {
+  padding: 8px;
+  object-fit: contain;
+}
+
+span.v-row__icon--favicon {
+  padding: 0;
+}
+
+/* ---------- Tabs / browser empty state ---------- */
+
+.v-tabs-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 55vh;
+  padding: 40px 24px;
+  text-align: center;
+}
+
+.v-tabs-empty--surface {
+  position: absolute;
+  inset: 0;
+  min-height: 0;
+}
+
+.v-tabs-empty__add {
+  width: 72px;
+  height: 72px;
+  margin-bottom: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed var(--v-border-strong);
+  border-radius: 50%;
+  background: var(--v-surface-2);
+  color: var(--v-text);
+  cursor: pointer;
+}
+
+.v-tabs-empty__add:active {
+  background: var(--v-surface-3);
+  transform: scale(0.96);
+}
+
+.v-tabs-empty__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--v-text);
+}
+
+.v-tabs-empty__hint {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--v-text-3);
+}
+
+/* ---------- Page info ---------- */
+
+.v-siteinfo {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  margin-bottom: 12px;
+  border-radius: 12px;
+  background: var(--v-surface-2);
+}
+
+.v-siteinfo__icon {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  background: var(--v-surface-3);
+  color: var(--v-text-2);
+}
+
+.v-siteinfo--secure .v-siteinfo__icon {
+  color: var(--v-success);
+}
+
+.v-siteinfo--insecure .v-siteinfo__icon {
+  color: var(--v-warn);
+}
+
+.v-siteinfo--error .v-siteinfo__icon {
+  color: var(--v-danger);
+}
+
+.v-siteinfo__text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--v-text-2);
+}
+
+.v-siteinfo__text strong {
+  font-size: 13.5px;
+  color: var(--v-text);
+}
+
+.v-siteinfo__error {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  border: 1px solid color-mix(in srgb, var(--v-danger) 35%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--v-danger) 10%, transparent);
+  font-size: 12.5px;
+  color: var(--v-text-2);
+}
+
+.v-siteinfo__error-kind {
+  font-size: 11.5px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--v-danger);
+}
+
+.v-siteinfo__error code,
+.v-siteinfo__url {
+  font-family: var(--v-font-mono, ui-monospace, monospace);
+  font-size: 12px;
+  color: var(--v-text);
+  word-break: break-all;
+}
+
+.v-siteinfo__error-url {
+  color: var(--v-text-3);
+  word-break: break-all;
+}
+
+.v-siteinfo__actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
 }
 
 /* ---------- Sheets & overlays ---------- */
@@ -1541,6 +1930,26 @@ body {
   cursor: pointer;
 }
 
+.v-tool__expand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.v-tool__expand > svg:last-child {
+  flex: 0 0 auto;
+  color: var(--v-text-3);
+}
+
 .v-tool__body {
   padding: 0 14px 14px;
   display: flex;
@@ -1672,6 +2081,9 @@ body {
 @media (min-width: 720px) {
   .v-tabs-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .v-shortcuts {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
   }
   .v-tiles {
     grid-template-columns: repeat(4, minmax(0, 1fr));

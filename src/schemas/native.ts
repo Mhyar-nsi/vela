@@ -174,6 +174,20 @@ export const PreviewResultSchema = z.object({
 });
 export type PreviewResult = z.infer<typeof PreviewResultSchema>;
 
+/** Full-resolution PNG of the visible page, used by the colour picker and element picker. */
+export const ScreenshotResultSchema = z.object({
+  dataUrl: z.string().nullable(),
+  width: z.number().int().nonnegative(),
+  height: z.number().int().nonnegative(),
+});
+export type ScreenshotResult = z.infer<typeof ScreenshotResultSchema>;
+
+export const RemoteDebuggingStateSchema = z.object({
+  enabled: z.boolean(),
+  debuggable: z.boolean(),
+});
+export type RemoteDebuggingState = z.infer<typeof RemoteDebuggingStateSchema>;
+
 export const BrowserInfoSchema = z.object({
   url: z.string(),
   title: z.string(),
@@ -190,6 +204,8 @@ export const BrowserInfoSchema = z.object({
   isPrivate: z.boolean(),
   processName: z.string(),
   androidSdk: z.number().int(),
+  remoteDebugging: z.boolean(),
+  fullscreen: z.boolean(),
   insets: z.object({
     top: z.number(),
     bottom: z.number(),
@@ -323,6 +339,7 @@ export const NativeEventSchema = z.discriminatedUnion('type', [
     message: z.string(),
     failingUrl: z.string().nullable(),
   }),
+  z.object({ type: z.literal('page:fullscreen'), active: z.boolean() }),
   z.object({
     type: z.literal('insets'),
     top: z.number(),

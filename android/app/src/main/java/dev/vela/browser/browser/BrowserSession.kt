@@ -4,13 +4,16 @@ import android.content.ActivityNotFoundException
 import android.content.ComponentCallbacks2
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.widget.FrameLayout
+import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewRenderProcessClient
@@ -42,8 +45,10 @@ class BrowserSession(
 ) {
 
     private val tabs = LinkedHashMap<String, BrowserTab>()
-    private var fullscreenView: View? = null
+    private var fullscreenContainer: FrameLayout? = null
     private var fullscreenCallback: WebChromeClient.CustomViewCallback? = null
+    private var fullscreenTabId: String? = null
+    private var viewportBeforeFullscreen: Pair<Boolean, ViewRect>? = null
 
     var activeTabId: String? = null
         private set
@@ -92,6 +97,7 @@ class BrowserSession(
     }
 
     fun close(tabId: String, reason: String = "user") {
+        if (fullscreenTabId == tabId) exitFullscreen()
         val tab = tabs.remove(tabId) ?: return
         viewHost.detach(tab.webView)
         tab.destroy()
@@ -103,6 +109,7 @@ class BrowserSession(
     }
 
     fun closeAll() {
+        exitFullscreen()
         for (tabId in tabs.keys.toList()) {
             val tab = tabs.remove(tabId) ?: continue
             viewHost.detach(tab.webView)
@@ -118,8 +125,11 @@ class BrowserSession(
 
     /** Releases a tab's WebView but keeps the tab in React (URL/title), which recreates it. */
     fun suspend(tabId: String) {
-        val tab = tabs.remove(tabId) ?: return
+        // Never suspend the active tab: removing it from the map while it stays active left the
+        // session pointing at a tab that no longer existed.
         if (activeTabId == tabId) return
+        val tab = tabs.remove(tabId) ?: return
+        if (fullscreenTabId == tabId) exitFullscreen()
         viewHost.detach(tab.webView)
         tab.destroy()
         events.emit("tab:suspended") { put("tabId", tabId) }
@@ -156,9 +166,18 @@ class BrowserSession(
     }
 
     fun setViewport(visible: Boolean, rect: ViewRect) {
+        // While a page owns a fullscreen video surface the browser WebView must stay out of the
+        // way. React keeps reporting the reserved rectangle on rotation and resize; ignoring
+        // those requests is what stops the page from painting back over the player.
+        if (visible && isFullscreen()) {
+            viewHost.setViewport(false, ViewRect(0, 0, 0, 0))
+            return
+        }
         viewHost.setViewport(visible, rect)
         if (visible) viewHost.bringToFront()
     }
+
+    fun isFullscreen(): Boolean = fullscreenContainer != null
 
     fun setSafeBrowsing(enabled: Boolean) {
         for (tab in tabs.values) {
@@ -271,34 +290,96 @@ class BrowserSession(
         return true
     }
 
+    /**
+     * Shows a page-owned fullscreen surface (normally a video), with a native exit button.
+     *
+     * Replacing a previous request without notifying the page avoids a feedback loop: some
+     * players re-request fullscreen when their surface is rebuilt, and answering the *old*
+     * callback would immediately ask them to leave again.
+     */
     fun enterFullscreen(
         tab: BrowserTab,
         view: View,
         callback: WebChromeClient.CustomViewCallback,
     ) {
-        if (fullscreenView != null) {
-            callback.onCustomViewHidden()
-            return
-        }
-        fullscreenView = view
+        dismissFullscreen(notifyPage = false)
+        fullscreenTabId = tab.id
         fullscreenCallback = callback
+        if (viewportBeforeFullscreen == null) {
+            viewportBeforeFullscreen = Pair(viewHost.isShowing(), viewHost.currentRect())
+        }
         setViewport(false, ViewRect(0, 0, 0, 0))
-        val content = activity.findViewById<ViewGroup>(android.R.id.content)
-        content.addView(
+
+        val container = FrameLayout(activity).apply {
+            setBackgroundColor(Color.BLACK)
+            isClickable = true
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            )
+        }
+        container.addView(
             view,
-            ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT,
             ),
         )
+        container.addView(exitButton())
+        val content = activity.findViewById<ViewGroup>(android.R.id.content)
+        content.addView(container)
+        container.bringToFront()
+        fullscreenContainer = container
+        events.emit("page:fullscreen") { put("active", true) }
     }
 
+    /** Leaves fullscreen, restoring the rectangle the page had before it took over. */
     fun exitFullscreen() {
-        val view = fullscreenView ?: return
-        fullscreenView = null
-        (view.parent as? ViewGroup)?.removeView(view)
-        fullscreenCallback?.onCustomViewHidden()
+        if (!isFullscreen()) return
+        dismissFullscreen(notifyPage = true)
+        fullscreenTabId = null
+        val restore = viewportBeforeFullscreen
+        viewportBeforeFullscreen = null
+        if (restore != null && restore.first && !restore.second.isEmpty) {
+            viewHost.setViewport(true, restore.second)
+            viewHost.bringToFront()
+        }
+        events.emit("page:fullscreen") { put("active", false) }
+    }
+
+    private fun dismissFullscreen(notifyPage: Boolean) {
+        val container = fullscreenContainer
+        fullscreenContainer = null
+        if (container != null) (container.parent as? ViewGroup)?.removeView(container)
+        val callback = fullscreenCallback
         fullscreenCallback = null
+        if (notifyPage && callback != null) runCatching { callback.onCustomViewHidden() }
+    }
+
+    /** Always-visible way out: a player that never calls onHideCustomView cannot trap the app. */
+    private fun exitButton(): View {
+        val density = activity.resources.displayMetrics.density
+        val size = (44 * density).toInt()
+        val insets = viewHost.systemBarInsets()
+        val button = TextView(activity).apply {
+            text = "\u2715"
+            contentDescription = "Exit full screen"
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            textSize = 20f
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(0x99000000.toInt())
+                setStroke((1 * density).toInt(), 0x59FFFFFF)
+            }
+            setOnClickListener { exitFullscreen() }
+        }
+        button.layoutParams = FrameLayout.LayoutParams(size, size).apply {
+            gravity = Gravity.TOP or Gravity.END
+            topMargin = insets[1] + (10 * density).toInt()
+            rightMargin = (12 * density).toInt()
+        }
+        return button
     }
 
     fun onRendererGone(tabId: String, crashed: Boolean) {

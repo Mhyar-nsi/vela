@@ -9,6 +9,7 @@ import {
   NativeEventSchema,
   PageSourceResultSchema,
   PreviewResultSchema,
+  ScreenshotResultSchema,
   StorageInfoSchema,
   type BrowserInfo,
   type ClearDataCommand,
@@ -18,6 +19,7 @@ import {
   type NativeEvent,
   type PageSourceResult,
   type PreviewResult,
+  type ScreenshotResult,
   type TabSettings,
 } from '@/schemas/native';
 import type {
@@ -50,6 +52,9 @@ interface RawPlugin {
   getPageSource(options: { tabId: string; mode: 'dom' | 'original' }): Promise<unknown>;
   evaluateJavaScript(options: { tabId: string; code: string }): Promise<unknown>;
   capturePreview(options: { tabId: string }): Promise<unknown>;
+  captureScreenshot(options: { tabId: string }): Promise<unknown>;
+  exitFullscreen(): Promise<void>;
+  setRemoteDebugging(options: { enabled: boolean }): Promise<{ enabled: boolean }>;
   getBrowserInfo(): Promise<unknown>;
   clearBrowsingData(options: ClearDataCommand): Promise<void>;
   getStorageInfo(options: { origin: string }): Promise<unknown>;
@@ -175,6 +180,16 @@ export class NativeBrowserEngine implements BrowserEngine {
   }
   async capturePreview(tabId: string): Promise<PreviewResult> {
     return PreviewResultSchema.parse(await NativeBrowser.capturePreview({ tabId }));
+  }
+  async captureScreenshot(tabId: string): Promise<ScreenshotResult> {
+    return ScreenshotResultSchema.parse(await NativeBrowser.captureScreenshot({ tabId }));
+  }
+  async exitFullscreen(): Promise<void> {
+    await NativeBrowser.exitFullscreen();
+  }
+  async setRemoteDebugging(enabled: boolean): Promise<boolean> {
+    const result = await NativeBrowser.setRemoteDebugging({ enabled });
+    return result.enabled;
   }
   async getBrowserInfo(): Promise<BrowserInfo> {
     return BrowserInfoSchema.parse(await NativeBrowser.getBrowserInfo());

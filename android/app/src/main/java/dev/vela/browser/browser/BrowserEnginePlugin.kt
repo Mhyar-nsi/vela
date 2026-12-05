@@ -250,6 +250,52 @@ class BrowserEnginePlugin : Plugin() {
         }
     }
 
+    /**
+     * Captures the visible page at native resolution. The colour picker and the element
+     * inspector sample this bitmap, so a JPEG preview (which shifts colours) is not enough.
+     */
+    @PluginMethod
+    fun captureScreenshot(call: PluginCall) {
+        if (rerunOnMainIfNeeded(call, ::captureScreenshot)) return
+        val tabId = call.getString("tabId") ?: return call.reject("tabId is required")
+        val tab = session.find(tabId) ?: return call.reject("No such tab")
+        ViewSnapshot.captureFullResolution(activity(), tab.webView) { dataUrl, width, height ->
+            call.resolve(
+                JSObject().apply {
+                    put("dataUrl", nullableJson(dataUrl))
+                    put("width", width)
+                    put("height", height)
+                },
+            )
+        }
+    }
+
+    @PluginMethod
+    fun exitFullscreen(call: PluginCall) {
+        if (rerunOnMainIfNeeded(call, ::exitFullscreen)) return
+        session.exitFullscreen()
+        call.resolve()
+    }
+
+    @PluginMethod
+    fun setRemoteDebugging(call: PluginCall) {
+        if (rerunOnMainIfNeeded(call, ::setRemoteDebugging)) return
+        val enabled = call.getBoolean("enabled") ?: false
+        RemoteDebugging.setEnabled(activity(), enabled)
+        call.resolve(JSObject().apply { put("enabled", enabled) })
+    }
+
+    @PluginMethod
+    fun getRemoteDebugging(call: PluginCall) {
+        if (rerunOnMainIfNeeded(call, ::getRemoteDebugging)) return
+        call.resolve(
+            JSObject().apply {
+                put("enabled", RemoteDebugging.isEnabled(activity()))
+                put("debuggable", RemoteDebugging.isDebuggableBuild(activity()))
+            },
+        )
+    }
+
     @PluginMethod
     fun getBrowserInfo(call: PluginCall) {
         if (rerunOnMainIfNeeded(call, ::getBrowserInfo)) return
@@ -283,6 +329,8 @@ class BrowserEnginePlugin : Plugin() {
             put("isPrivate", session.isPrivate)
             put("processName", ProcessUtils.currentProcessName(activity))
             put("androidSdk", Build.VERSION.SDK_INT)
+            put("remoteDebugging", RemoteDebugging.isEnabled(activity))
+            put("fullscreen", session.isFullscreen())
             put(
                 "insets",
                 JSObject().apply {

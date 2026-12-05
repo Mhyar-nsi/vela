@@ -8,6 +8,7 @@ import {
   type NativeEvent,
   type PageSourceResult,
   type PreviewResult,
+  type ScreenshotResult,
   type TabSettings,
 } from '@/schemas/native';
 import { getDisplayHost, getSiteKey, isSecureUrl } from '@/utils/url';
@@ -241,8 +242,9 @@ export class WebBrowserEngine implements BrowserEngine {
   async stopLoading(tabId: string): Promise<void> {
     const frame = this.frames.get(tabId);
     if (!frame) return;
-    frame.element.src = frame.url;
-    this.emitState(tabId, { loading: false });
+    // An iframe cannot cancel a load, but it must not restart one either: the preview reports
+    // the load as finished and leaves the current document alone.
+    this.emitState(tabId, { loading: false, progress: 100 });
   }
 
   async setViewport(
@@ -292,6 +294,18 @@ export class WebBrowserEngine implements BrowserEngine {
     return { dataUrl: null, width: 0, height: 0 };
   }
 
+  async captureScreenshot(_tabId: string): Promise<ScreenshotResult> {
+    return { dataUrl: null, width: 0, height: 0 };
+  }
+
+  async exitFullscreen(): Promise<void> {
+    // Fullscreen surfaces are owned by the Android host.
+  }
+
+  async setRemoteDebugging(_enabled: boolean): Promise<boolean> {
+    throw new Error('Remote debugging is only available in the Android app.');
+  }
+
   async getBrowserInfo(): Promise<BrowserInfo> {
     const frame = this.activeTabId ? this.frames.get(this.activeTabId) : null;
     return BrowserInfoSchema.parse({
@@ -310,6 +324,8 @@ export class WebBrowserEngine implements BrowserEngine {
       isPrivate: false,
       processName: 'browser (dev)',
       androidSdk: 0,
+      remoteDebugging: false,
+      fullscreen: false,
       insets: { top: 0, bottom: 0, left: 0, right: 0, keyboard: 0 },
     });
   }

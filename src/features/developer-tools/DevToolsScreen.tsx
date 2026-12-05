@@ -1,4 +1,14 @@
-import { FileText, Info, Network, Terminal, Wrench } from 'lucide-react';
+import {
+  Clock,
+  Code2,
+  Database,
+  FileText,
+  Info,
+  Network,
+  ShieldCheck,
+  Terminal,
+  Wrench,
+} from 'lucide-react';
 import { Screen } from '@/components/ui';
 import { selectActiveTab, useBrowserStore } from '@/stores/browser.store';
 import { useDevToolsStore, type DevToolsPanel } from '@/stores/devtools.store';
@@ -8,19 +18,28 @@ import { SourcePanel } from './SourcePanel';
 import { NetworkPanel } from './NetworkPanel';
 import { InfoPanel } from './InfoPanel';
 import { UtilitiesPanel } from './UtilitiesPanel';
+import { StoragePanel } from './StoragePanel';
+import { InspectorTool, RemoteDebugTool, TimingPanel } from '@/features/extensions/tools';
 import { getDisplayHost } from '@/utils/url';
 
 const PANELS: { id: DevToolsPanel; label: string; icon: typeof Terminal }[] = [
   { id: 'console', label: 'Console', icon: Terminal },
+  { id: 'elements', label: 'Elements', icon: Code2 },
   { id: 'source', label: 'Source', icon: FileText },
   { id: 'network', label: 'Network', icon: Network },
+  { id: 'storage', label: 'Storage', icon: Database },
+  { id: 'timing', label: 'Timing', icon: Clock },
   { id: 'info', label: 'Info', icon: Info },
+  { id: 'inspect', label: 'Inspect', icon: ShieldCheck },
   { id: 'utilities', label: 'Tools', icon: Wrench },
 ];
 
 /**
  * Developer tools. Everything here reports what Android actually provides; panels whose data
  * source does not exist on the current engine say so instead of showing an empty fake list.
+ *
+ * The panel bar scrolls horizontally: nine tools do not fit a phone, and shrinking them until
+ * the icons clip was worse than letting the row scroll.
  */
 export function DevToolsScreen() {
   const pop = useNavigationStore((state) => state.pop);
@@ -37,7 +56,7 @@ export function DevToolsScreen() {
     >
       <div className="v-devtools">
         <div className="v-devtools__panels">
-          <div className="v-segmented" role="tablist" aria-label="Developer tools panels">
+          <div className="v-toolbar-tabs" role="tablist" aria-label="Developer tools panels">
             {PANELS.map((item) => {
               const Icon = item.icon;
               return (
@@ -46,11 +65,11 @@ export function DevToolsScreen() {
                   type="button"
                   role="tab"
                   aria-selected={panel === item.id}
-                  className={`v-segmented__item ${panel === item.id ? 'v-segmented__item--active' : ''}`}
+                  className={`v-toolbar-tab ${panel === item.id ? 'v-toolbar-tab--active' : ''}`}
                   onClick={() => setPanel(item.id)}
                 >
                   <Icon size={14} strokeWidth={2} />
-                  <span className="v-segmented__label">{item.label}</span>
+                  {item.label}
                 </button>
               );
             })}
@@ -58,9 +77,21 @@ export function DevToolsScreen() {
         </div>
         <div className="v-devtools__body">
           {panel === 'console' ? <ConsolePanel /> : null}
+          {panel === 'elements' ? (
+            <div style={{ padding: '0 14px 20px', overflowY: 'auto' }}>
+              <InspectorTool />
+            </div>
+          ) : null}
           {panel === 'source' ? <SourcePanel /> : null}
           {panel === 'network' ? <NetworkPanel /> : null}
+          {panel === 'storage' ? <StoragePanel /> : null}
+          {panel === 'timing' ? <TimingPanel /> : null}
           {panel === 'info' ? <InfoPanel /> : null}
+          {panel === 'inspect' ? (
+            <div style={{ padding: '0 14px 20px', overflowY: 'auto' }}>
+              <RemoteDebugTool />
+            </div>
+          ) : null}
           {panel === 'utilities' ? <UtilitiesPanel /> : null}
         </div>
       </div>

@@ -78,6 +78,9 @@ class BrowserViewHost(private val activity: AppCompatActivity) {
 
     fun isShowing(): Boolean = visible && !rect.isEmpty
 
+    /** Last rectangle React asked for, restored after a fullscreen page exits. */
+    fun currentRect(): ViewRect = rect
+
     private fun applyLayout() {
         if (overlay.childCount == 0 || !visible || rect.isEmpty) {
             overlay.visibility = View.GONE

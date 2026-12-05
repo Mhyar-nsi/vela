@@ -10,6 +10,7 @@ import {
   Settings,
   Share2,
   ShieldPlus,
+  Sparkles,
   SquarePen,
   Trash2,
 } from 'lucide-react';
@@ -41,6 +42,7 @@ export function MenuSheet({
   onOpenScreen,
   onPrivate,
   onCloseAll,
+  onCustomizeHome,
 }: {
   open: boolean;
   tab: TabMeta | null;
@@ -54,9 +56,10 @@ export function MenuSheet({
   onToggleDesktop: () => void;
   onNewTab: () => void;
   onCloseTab: () => void;
-  onOpenScreen: (screen: 'bookmarks' | 'history' | 'downloads' | 'devtools' | 'settings' | 'privacy') => void;
+  onOpenScreen: (screen: 'bookmarks' | 'history' | 'downloads' | 'devtools' | 'extensions' | 'settings' | 'privacy') => void;
   onPrivate: () => void;
   onCloseAll: () => void;
+  onCustomizeHome: () => void;
 }) {
   const hasPage = Boolean(tab && tab.url !== '');
   const groups: MenuAction[][] = [
@@ -81,6 +84,12 @@ export function MenuSheet({
       },
       { id: 'share', label: 'Share page', icon: <Share2 size={17} />, onClick: onShare, disabled: !hasPage },
       {
+        id: 'customize-home',
+        label: 'Customize home page',
+        icon: <Monitor size={17} />,
+        onClick: onCustomizeHome,
+      },
+      {
         id: 'desktop',
         label: tab?.desktopMode ? 'Mobile site' : 'Desktop site',
         icon: <Monitor size={17} />,
@@ -97,6 +106,13 @@ export function MenuSheet({
         label: 'Developer tools',
         icon: <Code2 size={17} />,
         onClick: () => onOpenScreen('devtools'),
+        disabled: !developerToolsEnabled,
+      },
+      {
+        id: 'extensions',
+        label: 'Extensions',
+        icon: <Sparkles size={17} />,
+        onClick: () => onOpenScreen('extensions'),
         disabled: !developerToolsEnabled,
       },
       { id: 'privacy', label: 'Privacy & data', icon: <ShieldPlus size={17} />, onClick: () => onOpenScreen('privacy') },

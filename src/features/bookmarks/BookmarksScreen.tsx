@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Bookmark, FolderPlus, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { Favicon } from '@/components/Favicon';
 import { EmptyState, IconButton, Screen, Sheet } from '@/components/ui';
 import { useBookmarkFolders, useBookmarks } from '@/hooks/useData';
 import { repositories } from '@/services/storage';
@@ -143,6 +144,11 @@ export function BookmarksScreen() {
         <div className="v-list">
           {visible.map((bookmark) => (
             <div key={bookmark.id} className="v-row" style={{ cursor: 'default' }}>
+              <Favicon
+                url={bookmark.url}
+                label={bookmark.title}
+                className="v-row__icon v-row__icon--favicon"
+              />
               <button
                 type="button"
                 className="v-row__main"

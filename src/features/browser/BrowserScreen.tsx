@@ -3,6 +3,7 @@ import {
   Bookmark,
   BookmarkCheck,
   EllipsisVertical,
+  Plus,
   RefreshCw,
   ShieldOff,
   WifiOff,
@@ -22,6 +23,7 @@ import { AddressBar } from './AddressBar';
 import { BrowserToolbar } from './BrowserToolbar';
 import { StartPage } from './StartPage';
 import { MenuSheet } from './MenuSheet';
+import { SiteInfoSheet } from './SiteInfoSheet';
 import { IconButton, ProgressLine } from '@/components/ui';
 import { getDisplayHost } from '@/utils/url';
 
@@ -58,6 +60,13 @@ export function BrowserScreen() {
   const surfaceRef = useRef<HTMLDivElement | null>(null);
   const menuOpen = useBrowserStore((state) => state.menuOpen);
   const setMenuOpen = useBrowserStore((state) => state.setMenuOpen);
+  const homeEditorOpen = useBrowserStore((state) => state.homeEditorOpen);
+  const siteInfoOpen = useBrowserStore((state) => state.siteInfoOpen);
+  const addressFocusToken = useBrowserStore((state) => state.addressFocusToken);
+  const openNewTab = useBrowserStore((state) => state.openNewTab);
+  const surfaceBlocked = useBrowserStore((state) => state.surfaceBlocked);
+  const fullscreen = useBrowserStore((state) => state.fullscreen);
+  const exitFullscreen = useBrowserStore((state) => state.exitFullscreen);
   const url = tab?.url ?? '';
   const hasPage = url !== '';
   const bookmark = useBookmarkForUrl(url);
@@ -65,10 +74,13 @@ export function BrowserScreen() {
   // The native WebView is painted above this document, so anything React draws over the page
   // (the menu, permission and long-press sheets) would be hidden behind it. Whenever a sheet is
   // open the native view is detached and the last frame of the page stays visible as a still.
-  const obscured = menuOpen || longPress !== null || pendingPermission !== null;
+  const obscured =
+    menuOpen || homeEditorOpen || siteInfoOpen || longPress !== null || pendingPermission !== null;
   // The browser stays mounted underneath pushed screens, so its native surface has to step
   // aside or it would paint over Settings, Tabs and every other page.
-  const covered = currentScreen !== 'browser';
+  const covered = currentScreen !== 'browser' || surfaceBlocked;
+  // A page-owned fullscreen surface (video) also hides the chrome until it exits.
+  const surfaceAvailable = hasPage && !obscured && !covered && !fullscreen;
 
   const handleRect = useCallback(
     (rect: { x: number; y: number; width: number; height: number }) => {
@@ -77,15 +89,16 @@ export function BrowserScreen() {
     [setViewport],
   );
 
-  useSurfaceRect(surfaceRef, handleRect, hasPage && !obscured && !covered);
+  useSurfaceRect(surfaceRef, handleRect, surfaceAvailable);
 
   useEffect(() => {
-    if (!hasPage || obscured || covered) {
+    if (!surfaceAvailable) {
       void setViewport(false, { x: 0, y: 0, width: 0, height: 0 });
     }
-  }, [hasPage, obscured, covered, setViewport]);
+  }, [surfaceAvailable, setViewport]);
 
   const openMenu = async (): Promise<void> => {
+    if (fullscreen) await exitFullscreen();
     if (tab && hasPage && !tab.suspended) {
       // Freeze the page before the native view goes away so the menu has a real backdrop,
       // but never let a slow capture delay the tap.
@@ -156,24 +169,32 @@ export function BrowserScreen() {
         </div>
       ) : null}
 
-      <header className="v-browser-top">
-        {/* The native WebView paints over the page surface, so the loading line lives in the
-            header where it stays visible and matches Chrome's address-bar progress bar. */}
-        <ProgressLine progress={tab?.progress ?? 0} visible={Boolean(tab?.loading)} />
-        <AddressBar tab={tab} onSubmit={(input) => void navigate(input)} />
-        <IconButton
-          label={bookmark ? 'Remove bookmark' : 'Add bookmark'}
-          onClick={() => void toggleBookmark()}
-          disabled={!hasPage}
-          accent={Boolean(bookmark)}
-          testId="toggle-bookmark"
-        >
-          {bookmark ? <BookmarkCheck size={20} strokeWidth={2} /> : <Bookmark size={20} strokeWidth={2} />}
-        </IconButton>
-        <IconButton label="Menu" onClick={() => void openMenu()} testId="open-menu">
-          <EllipsisVertical size={21} strokeWidth={2} />
-        </IconButton>
-      </header>
+      {/* The start page carries its own large search field, so the address bar is only shown
+          once a page is open. Two stacked search inputs were the first thing a new tab showed. */}
+      {hasPage ? (
+        <header className="v-browser-top">
+          {/* The native WebView paints over the page surface, so the loading line lives in the
+              header where it stays visible and matches Chrome's address-bar progress bar. */}
+          <ProgressLine progress={tab?.progress ?? 0} visible={Boolean(tab?.loading)} />
+          <AddressBar
+            tab={tab}
+            onSubmit={(input) => void navigate(input)}
+            focusToken={addressFocusToken}
+          />
+          <IconButton
+            label={bookmark ? 'Remove bookmark' : 'Add bookmark'}
+            onClick={() => void toggleBookmark()}
+            disabled={!hasPage}
+            accent={Boolean(bookmark)}
+            testId="toggle-bookmark"
+          >
+            {bookmark ? <BookmarkCheck size={20} strokeWidth={2} /> : <Bookmark size={20} strokeWidth={2} />}
+          </IconButton>
+          <IconButton label="Menu" onClick={() => void openMenu()} testId="open-menu">
+            <EllipsisVertical size={21} strokeWidth={2} />
+          </IconButton>
+        </header>
+      ) : null}
 
       <div
         style={{
@@ -188,7 +209,29 @@ export function BrowserScreen() {
           {obscured && tab?.previewDataUrl ? (
             <img className="v-surface__freeze" src={tab.previewDataUrl} alt="" aria-hidden="true" />
           ) : null}
-          {!hasPage ? <StartPage onNavigate={(input) => void navigate(input)} /> : null}
+          {!hasPage && tab ? (
+            <StartPage
+              onNavigate={(input) => void navigate(input)}
+              onOpenMenu={() => void openMenu()}
+              focusToken={addressFocusToken}
+            />
+          ) : null}
+          {!tab ? (
+            // Every tab closed: the browser itself stays empty and offers one way forward,
+            // exactly like the empty tabs screen.
+            <div className="v-tabs-empty v-tabs-empty--surface" data-testid="browser-empty">
+              <button
+                type="button"
+                className="v-tabs-empty__add"
+                aria-label="Open a new tab"
+                onClick={() => void openNewTab()}
+              >
+                <Plus size={26} strokeWidth={2.2} />
+              </button>
+              <p className="v-tabs-empty__title">No open tabs</p>
+              <p className="v-tabs-empty__hint">Tap + to open a tab and type an address</p>
+            </div>
+          ) : null}
           {hasPage && tab?.error?.kind === 'renderer' ? (
             <div
               style={{
@@ -235,6 +278,12 @@ export function BrowserScreen() {
         onOpenScreen={(screen) => push(screen)}
         onPrivate={() => void startPrivateSession()}
         onCloseAll={() => void closeAllTabs()}
+        onCustomizeHome={() => useBrowserStore.getState().openHomeEditor('shortcuts')}
+      />
+      <SiteInfoSheet
+        open={siteInfoOpen}
+        tab={tab}
+        onClose={() => useBrowserStore.getState().closeSiteInfo()}
       />
     </div>
   );

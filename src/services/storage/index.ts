@@ -5,6 +5,7 @@ import { HistoryRepository } from './history.repo';
 import { DownloadRepository } from './downloads.repo';
 import { SessionRepository } from './session.repo';
 import { SitePermissionRepository } from './permissions.repo';
+import { HomeRepository } from './home.repo';
 
 export { VelaDatabase, createTestDatabase, db } from './db';
 export { PreferencesRepository } from './preferences.repo';
@@ -13,6 +14,7 @@ export { HistoryRepository } from './history.repo';
 export { DownloadRepository } from './downloads.repo';
 export { SessionRepository } from './session.repo';
 export { SitePermissionRepository } from './permissions.repo';
+export { HomeRepository } from './home.repo';
 
 export interface Repositories {
   preferences: PreferencesRepository;
@@ -21,6 +23,7 @@ export interface Repositories {
   downloads: DownloadRepository;
   session: SessionRepository;
   permissions: SitePermissionRepository;
+  home: HomeRepository;
 }
 
 export function createRepositories(database = db): Repositories {
@@ -31,6 +34,7 @@ export function createRepositories(database = db): Repositories {
     downloads: new DownloadRepository(database),
     session: new SessionRepository(database),
     permissions: new SitePermissionRepository(database),
+    home: new HomeRepository(database),
   };
 }
 

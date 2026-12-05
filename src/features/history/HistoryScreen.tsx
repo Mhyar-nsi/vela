@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Calendar, History, Search, Trash2 } from 'lucide-react';
+import { Favicon } from '@/components/Favicon';
 import { EmptyState, IconButton, Screen, Sheet } from '@/components/ui';
 import { useHistory, useHistoryCount } from '@/hooks/useData';
 import { repositories } from '@/services/storage';
@@ -81,6 +82,11 @@ export function HistoryScreen() {
             <div className="v-list">
               {(items ?? []).map((entry) => (
                 <div key={entry.id} className="v-row" style={{ cursor: 'default' }}>
+                  <Favicon
+                    url={entry.url}
+                    label={entry.title}
+                    className="v-row__icon v-row__icon--favicon"
+                  />
                   <button
                     type="button"
                     className="v-row__main"

@@ -8,7 +8,16 @@ import type {
 } from '@/services/native-browser/engine';
 import { newConsoleId } from '@/utils/id';
 
-export type DevToolsPanel = 'console' | 'source' | 'network' | 'info' | 'utilities';
+export type DevToolsPanel =
+  | 'console'
+  | 'elements'
+  | 'source'
+  | 'network'
+  | 'storage'
+  | 'timing'
+  | 'info'
+  | 'inspect'
+  | 'utilities';
 
 interface ConsoleFilter {
   levels: Record<ConsoleEntry['level'], boolean>;

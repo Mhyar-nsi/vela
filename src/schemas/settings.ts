@@ -79,7 +79,8 @@ export const BrowserPreferencesSchema = z.object({
   theme: ThemeModeSchema,
   defaultSearchEngineId: z.string().min(1).max(48),
   customSearchEngines: z.array(SearchEngineSchema).max(10),
-  homePage: z.string().min(1).max(8192),
+  /** Empty means the new-tab (search) page, which is the default. */
+  homePage: z.string().max(8192),
   maxTabs: z.number().int().min(1).max(50),
   historyRetentionDays: HistoryRetentionSchema,
   javaScriptEnabled: z.boolean(),
@@ -109,7 +110,7 @@ export const DEFAULT_PREFERENCES: BrowserPreferences = {
   theme: 'dark',
   defaultSearchEngineId: 'google',
   customSearchEngines: [],
-  homePage: 'https://developer.android.com/',
+  homePage: '',
   maxTabs: 20,
   historyRetentionDays: 90,
   javaScriptEnabled: true,
