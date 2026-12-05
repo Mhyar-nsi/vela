@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    The launcher mark, identical to site/icon.png: a thick V with round caps that fades from
-    periwinkle to blue. Drawn inside the adaptive-icon safe zone (66dp of the 108dp canvas) so
-    no mask shape clips it.
+    The launcher mark, measured from site/icon.png: the V covers 55.7% x 57.2% of the artwork
+    and is centred at (50%, 51.5%). Scaled to this 108dp adaptive canvas that is a 60 x 62dp
+    mark with a 12dp round-capped stroke, so the icon has the same weight as the site logo
+    instead of sitting small inside a large empty tile.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
@@ -12,16 +13,16 @@
     android:viewportHeight="108">
     <path
         android:fillColor="#00000000"
-        android:pathData="M32,34 L54,76 L76,34"
+        android:pathData="M30,30.6 L54,80.6 L78,30.6"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
-        android:strokeWidth="10">
+        android:strokeWidth="12">
         <aapt:attr name="android:strokeColor">
             <gradient
-                android:endX="76"
-                android:endY="70"
-                android:startX="32"
-                android:startY="34"
+                android:endX="78"
+                android:endY="74"
+                android:startX="30"
+                android:startY="30.6"
                 android:type="linear">
                 <item
                     android:color="#ACBDFF"

@@ -611,6 +611,15 @@ body {
     var(--v-bg);
 }
 
+/*
+ * This column is also the scroll container. Flex items shrink by default, so the search field
+ * was being squeezed down to its 21px minimum instead of keeping its 52px height. Sections must
+ * keep their natural size and let the page scroll.
+ */
+.v-start > * {
+  flex: 0 0 auto;
+}
+
 .v-start__head {
   display: flex;
   align-items: center;
@@ -868,22 +877,27 @@ body {
   letter-spacing: 0.02em;
 }
 
+/* Chrome-style omnibox: a full capsule, quiet at rest and a single clean accent line on
+   focus (the old double border + glow read as a stray blue box whenever a tab autofocused). */
 .v-start__search {
   display: flex;
   align-items: center;
-  gap: 10px;
-  height: 54px;
-  padding: 0 16px;
-  border: 1px solid var(--v-border-strong);
-  border-radius: 15px;
+  gap: 12px;
+  height: 52px;
+  padding: 0 18px;
+  border: 1px solid var(--v-border);
+  border-radius: 999px;
   background: var(--v-surface);
-  box-shadow: var(--v-shadow-soft);
-  transition: border-color 160ms ease, box-shadow 160ms ease;
+  transition: border-color 160ms ease, background 160ms ease;
 }
 
 .v-start__search:focus-within {
   border-color: var(--v-accent);
-  box-shadow: 0 0 0 3px var(--v-accent-soft);
+  background: var(--v-surface-2);
+}
+
+.v-start__search:focus-within svg {
+  color: var(--v-accent);
 }
 
 .v-start__search input {
@@ -893,7 +907,9 @@ body {
   outline: 0;
   background: transparent;
   color: var(--v-text);
-  font-size: 15px;
+  font-size: 15.5px;
+  caret-color: var(--v-accent);
+  text-overflow: ellipsis;
 }
 
 .v-start__search input::placeholder {
