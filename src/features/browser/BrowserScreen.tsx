@@ -16,7 +16,7 @@ import {
   selectTabCount,
   useBrowserStore,
 } from '@/stores/browser.store';
-import { useNavigationStore } from '@/stores/navigation.store';
+import { selectCurrentScreen, useNavigationStore } from '@/stores/navigation.store';
 import { useSettingsStore } from '@/stores/settings.store';
 import { AddressBar } from './AddressBar';
 import { BrowserToolbar } from './BrowserToolbar';
@@ -53,6 +53,7 @@ export function BrowserScreen() {
   const pendingPermission = useBrowserStore((state) => state.pendingPermission);
   const notify = useBrowserStore((state) => state.notify);
   const push = useNavigationStore((state) => state.push);
+  const currentScreen = useNavigationStore(selectCurrentScreen);
   const preferences = useSettingsStore((state) => state.preferences);
   const surfaceRef = useRef<HTMLDivElement | null>(null);
   const menuOpen = useBrowserStore((state) => state.menuOpen);
@@ -65,6 +66,9 @@ export function BrowserScreen() {
   // (the menu, permission and long-press sheets) would be hidden behind it. Whenever a sheet is
   // open the native view is detached and the last frame of the page stays visible as a still.
   const obscured = menuOpen || longPress !== null || pendingPermission !== null;
+  // The browser stays mounted underneath pushed screens, so its native surface has to step
+  // aside or it would paint over Settings, Tabs and every other page.
+  const covered = currentScreen !== 'browser';
 
   const handleRect = useCallback(
     (rect: { x: number; y: number; width: number; height: number }) => {
@@ -73,11 +77,13 @@ export function BrowserScreen() {
     [setViewport],
   );
 
-  useSurfaceRect(surfaceRef, handleRect, hasPage && !obscured);
+  useSurfaceRect(surfaceRef, handleRect, hasPage && !obscured && !covered);
 
   useEffect(() => {
-    if (!hasPage || obscured) void setViewport(false, { x: 0, y: 0, width: 0, height: 0 });
-  }, [hasPage, obscured, setViewport]);
+    if (!hasPage || obscured || covered) {
+      void setViewport(false, { x: 0, y: 0, width: 0, height: 0 });
+    }
+  }, [hasPage, obscured, covered, setViewport]);
 
   const openMenu = async (): Promise<void> => {
     if (tab && hasPage && !tab.suspended) {

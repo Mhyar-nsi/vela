@@ -1,18 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 320" role="img" aria-label="Vela">
-  <defs>
-    <linearGradient id="markLeft" x1="40" y1="60" x2="130" y2="260" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#93ACFF" />
-      <stop offset="1" stop-color="#4C6BFF" />
-    </linearGradient>
-  </defs>
   <rect x="16" y="36" width="248" height="248" rx="58" fill="#0B1220" />
   <path
-    d="M132 84c-4 1-7 4-8 8l-36 112c-1 4 2 8 7 7 32-7 55-36 55-70V90c0-4-3-7-7-6z"
-    fill="url(#markLeft)"
-  />
-  <path
-    d="M142 84c4 1 7 4 8 8l36 112c1 4-2 8-7 7-32-7-55-36-55-70V90c0-4 3-7 7-6z"
-    fill="#E9EEFF"
+    d="M86 104 L140 216 L194 104"
+    fill="none"
+    stroke="#8FA8FF"
+    stroke-width="30"
+    stroke-linecap="round"
+    stroke-linejoin="round"
   />
   <text
     x="304"
