@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Palette shared with src/theme/tokens.css so the native chrome and the web chrome match. -->
+    <color name="vela_background">#080A0D</color>
+    <color name="vela_surface">#121722</color>
+    <color name="vela_accent">#5C8DFF</color>
+    <color name="vela_text">#E9EEF6</color>
+
+    <color name="colorPrimary">@color/vela_accent</color>
+    <color name="colorPrimaryDark">@color/vela_background</color>
+    <color name="colorAccent">@color/vela_accent</color>
+    <color name="vela_brand">#0B1220</color>
+    <color name="ic_launcher_background">@color/vela_brand</color>
+</resources>

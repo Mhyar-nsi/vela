@@ -1,0 +1,21 @@
+appId: dev.vela.browser
+name: Vela smoke
+---
+# Device smoke test. Requires an emulator/device with the debug APK installed:
+#   cd android && ./gradlew installDebug
+#   maestro test .maestro/smoke.yaml
+- launchApp:
+    clearState: true
+- assertVisible: "Search Google or type a URL"
+- assertVisible:
+    id: "address-input"
+- tapOn:
+    id: "address-input"
+- inputText: "example.com"
+- pressKey: Enter
+- assertVisible: "example.com"
+- assertVisible:
+    id: "open-tabs"
+- tapOn:
+    id: "open-tabs"
+- assertVisible: "New tab"

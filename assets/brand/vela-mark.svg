@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Vela">
+  <defs>
+    <linearGradient id="sailLeft" x1="120" y1="96" x2="300" y2="420" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#93ACFF" />
+      <stop offset="1" stop-color="#4C6BFF" />
+    </linearGradient>
+    <linearGradient id="sailRight" x1="330" y1="96" x2="220" y2="420" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF" />
+      <stop offset="1" stop-color="#B9C6FF" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="#0B1220" />
+  <path
+    d="M246 106c-7 2-12 7-14 14l-78 242c-3 9 5 17 14 15 70-16 120-79 120-152V120c0-9-8-15-16-14z"
+    fill="url(#sailLeft)"
+  />
+  <path
+    d="M266 106c7 2 12 7 14 14l78 242c3 9-5 17-14 15-70-16-120-79-120-152V120c0-9 8-15 16-14z"
+    fill="url(#sailRight)"
+  />
+  <path
+    d="M104 398c52 26 100 26 152 8 52 18 100 18 152-8"
+    fill="none"
+    stroke="#22D3EE"
+    stroke-width="16"
+    stroke-linecap="round"
+    opacity="0.95"
+  />
+</svg>
