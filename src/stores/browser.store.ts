@@ -38,6 +38,13 @@ export interface TabMeta extends TabRecord {
   error: TabError | null;
   desktopMode: boolean;
   previewDataUrl: string | null;
+  /**
+   * True once the page has painted its first frame. Until then the native WebView is kept
+   * hidden, so a navigation never shows the blank white view Android creates by default.
+   */
+  painted: boolean;
+  /** True while a load started from the new-tab home page is still painting. */
+  fromHome: boolean;
   /** True when no native WebView exists for this tab (never created, or destroyed to reclaim memory). */
   suspended: boolean;
 }
@@ -148,6 +155,12 @@ interface BrowserState {
 /** Keep at most this many live WebViews; beyond it, least-recently-used tabs are suspended. */
 const LIVE_TAB_LIMIT = 4;
 const PERSIST_DEBOUNCE_MS = 700;
+/**
+ * New tabs warm their WebView in the background. Creating a WebView is the single most
+ * expensive step of the first navigation, so doing it after the home page has settled is what
+ * makes tapping a shortcut feel instant instead of stalling for a moment.
+ */
+const PREWARM_DELAY_MS = 320;
 const HISTORY_PRUNE_INTERVAL_MS = 6 * 60 * 60 * 1000;
 
 let persistTimer: ReturnType<typeof setTimeout> | null = null;
@@ -155,6 +168,7 @@ let lastPruneAt = 0;
 let unsubscribeEngine: (() => void) | null = null;
 let noticeCounter = 0;
 const lastRecordedUrl = new Map<string, string>();
+const prewarmTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
 const emptyTab = (url: string): Omit<TabMeta, 'id' | 'createdAt' | 'lastActiveAt'> => ({
   url,
@@ -168,6 +182,8 @@ const emptyTab = (url: string): Omit<TabMeta, 'id' | 'createdAt' | 'lastActiveAt
   error: null,
   desktopMode: false,
   previewDataUrl: null,
+  painted: false,
+  fromHome: false,
   suspended: true,
 });
 
@@ -240,6 +256,27 @@ export const useBrowserStore = create<BrowserState>((set, get) => {
     const settings = await buildSettingsFor(tab.url);
     await engine().createTab({ tabId: tab.id, url: tab.url, settings, activate });
     updateTab(tab.id, { suspended: false, desktopMode: settings.desktopMode, error: null });
+  };
+
+  const cancelPrewarm = (tabId: string): void => {
+    const timer = prewarmTimers.get(tabId);
+    if (timer) {
+      clearTimeout(timer);
+      prewarmTimers.delete(tabId);
+    }
+  };
+
+  const prewarmStartTab = (tabId: string): void => {
+    cancelPrewarm(tabId);
+    const timer = setTimeout(() => {
+      prewarmTimers.delete(tabId);
+      const tab = get().tabs.find((entry) => entry.id === tabId);
+      if (!tab || tab.url !== '' || !tab.suspended) return;
+      void materialize(tab, true).catch((error: unknown) => {
+        console.warn('[browser] could not prewarm the tab', error);
+      });
+    }, PREWARM_DELAY_MS);
+    prewarmTimers.set(tabId, timer);
   };
 
   const ensureMaterialized = async (tabId: string, activate: boolean): Promise<TabMeta | null> => {
@@ -409,6 +446,8 @@ export const useBrowserStore = create<BrowserState>((set, get) => {
               error: null,
               desktopMode: preferences.desktopMode,
               previewDataUrl: null,
+              painted: false,
+              fromHome: false,
               suspended: true,
               lastActiveAt: index === 0 ? now : record.lastActiveAt,
             }));
@@ -478,6 +517,9 @@ export const useBrowserStore = create<BrowserState>((set, get) => {
         const created = get().tabs.find((tab) => tab.id === id);
         if (created?.suspended) await materialize(created, false);
       }
+      // A blank tab has no page yet, so its WebView is built in the background while the home
+      // screen is already interactive. The first address the user opens then only loads.
+      if (url === '') prewarmStartTab(id);
       schedulePersist();
       return id;
     },
@@ -490,7 +532,13 @@ export const useBrowserStore = create<BrowserState>((set, get) => {
         await ensureMaterialized(tabId, true);
         return;
       }
-      if (activeTabId) await capturePreview(activeTabId);
+      if (activeTabId) {
+        // The preview is a PixelCopy of the page; never let a slow capture hold up the switch.
+        await Promise.race([
+          capturePreview(activeTabId),
+          new Promise((resolve) => window.setTimeout(resolve, 180)),
+        ]);
+      }
       set((state) => ({
         activeTabId: tabId,
         tabs: state.tabs.map((tab) =>
@@ -516,6 +564,7 @@ export const useBrowserStore = create<BrowserState>((set, get) => {
       const { tabs, activeTabId } = get();
       const tab = tabs.find((entry) => entry.id === tabId);
       if (!tab) return;
+      cancelPrewarm(tabId);
       if (tab.url !== '') {
         const closed: ClosedTab = {
           id: newId('cls'),
@@ -564,6 +613,7 @@ export const useBrowserStore = create<BrowserState>((set, get) => {
             closedAt: Date.now(),
           });
         }
+        cancelPrewarm(tab.id);
         if (!tab.suspended) {
           try {
             await engine().closeTab(tab.id);
@@ -664,7 +714,19 @@ export const useBrowserStore = create<BrowserState>((set, get) => {
           url = parsed.toString();
         }
       }
-      updateTab(tab.id, { url, loading: true, progress: 5, error: null });
+      cancelPrewarm(tab.id);
+      // Only a tab whose WebView has never painted hides its surface; a link followed inside a
+      // page must keep that page on screen until the next document commits. `fromHome` keeps the
+      // start page visible for that first paint, so the transition out of home is filled.
+      const firstPaint = tab.suspended || tab.url === '';
+      updateTab(tab.id, {
+        url,
+        loading: true,
+        progress: 5,
+        error: null,
+        ...(firstPaint ? { painted: false } : {}),
+        fromHome: tab.url === '',
+      });
       set({ overlayVisible: true });
       lastRecordedUrl.delete(tab.id);
       try {
@@ -734,6 +796,8 @@ export const useBrowserStore = create<BrowserState>((set, get) => {
           secure: false,
           error: null,
           previewDataUrl: null,
+          painted: false,
+          fromHome: false,
         });
         set({ overlayVisible: false });
         if (!tab.suspended) {
@@ -980,6 +1044,9 @@ export const useBrowserStore = create<BrowserState>((set, get) => {
             ...(patch.secure !== undefined ? { secure: patch.secure } : {}),
             ...(patch.error !== undefined ? { error: patch.error } : {}),
             ...(patch.desktopMode !== undefined ? { desktopMode: patch.desktopMode } : {}),
+            ...(patch.painted !== undefined
+              ? { painted: patch.painted, fromHome: patch.painted ? false : tab.fromHome }
+              : {}),
           };
           updateTab(event.tabId, merged);
           if (patch.loading === false && merged.url !== '') {
@@ -1011,7 +1078,13 @@ export const useBrowserStore = create<BrowserState>((set, get) => {
           }
           break;
         case 'tab:suspended':
-          updateTab(event.tabId, { suspended: true, loading: false, progress: 0 });
+          updateTab(event.tabId, {
+            suspended: true,
+            loading: false,
+            progress: 0,
+            painted: false,
+            fromHome: false,
+          });
           break;
         case 'external:url':
           void get().navigateTo(event.url, { newTab: true });

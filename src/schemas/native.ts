@@ -63,6 +63,8 @@ export const TabStatePatchSchema = z.object({
     .nullable()
     .optional(),
   desktopMode: z.boolean().optional(),
+  /** True once the page has painted its first frame; the native surface stays hidden until then. */
+  painted: z.boolean().optional(),
 });
 export type TabStatePatch = z.infer<typeof TabStatePatchSchema>;
 

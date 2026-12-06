@@ -27,6 +27,11 @@ class BrowserTab(
     var loading: Boolean = false
     var lastActiveAt: Long = System.currentTimeMillis()
     var desktopMode: Boolean = settings.desktopMode
+    /**
+     * True once this WebView has painted a frame. Sticky on purpose: later in-page navigations
+     * keep the already visible page on screen while the next document loads.
+     */
+    var painted: Boolean = false
     var errorKind: String? = null
     var errorMessage: String? = null
     var errorUrl: String? = null
@@ -66,6 +71,7 @@ class BrowserTab(
         put("secure", isSecure())
         put("error", errorJson())
         put("desktopMode", desktopMode)
+        put("painted", painted)
     }
 
     fun canGoBack(): Boolean = !destroyed && runCatching { webView.canGoBack() }.getOrDefault(false)

@@ -2064,6 +2064,161 @@ span.v-row__icon--favicon {
   font-weight: 550;
 }
 
+/* ---------- Motion ---------- */
+
+/*
+ * Android-flavoured motion: short, interruptible, and never in the way of input. Content rises a
+ * few pixels as it appears, a tap shrinks its target a touch before the next screen opens, and
+ * sheets land with a light spring instead of a linear slide.
+ */
+@keyframes v-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes v-scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes v-sheet-in {
+  from {
+    transform: translateY(38%);
+    opacity: 0.35;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+.v-screen {
+  animation: v-rise 220ms cubic-bezier(0.22, 0.7, 0.24, 1);
+}
+
+.v-browser-top {
+  animation: v-fade-in 160ms ease-out;
+}
+
+.v-sheet {
+  animation: v-sheet-in 260ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.v-start__head,
+.v-start__search,
+.v-start__section,
+.v-start__note {
+  animation: v-rise 280ms cubic-bezier(0.22, 0.7, 0.24, 1) both;
+}
+
+.v-start__search {
+  animation-delay: 30ms;
+}
+
+.v-start__section:nth-of-type(2) {
+  animation-delay: 60ms;
+}
+
+.v-start__section:nth-of-type(3) {
+  animation-delay: 90ms;
+}
+
+.v-start__section:nth-of-type(4) {
+  animation-delay: 120ms;
+}
+
+.v-start__note {
+  animation-delay: 150ms;
+}
+
+.v-shortcuts > *,
+.v-tiles > *,
+.v-quick > * {
+  animation: v-scale-in 240ms cubic-bezier(0.22, 0.7, 0.24, 1) both;
+}
+
+.v-shortcuts > *:nth-child(2),
+.v-tiles > *:nth-child(2),
+.v-quick > *:nth-child(2) {
+  animation-delay: 24ms;
+}
+
+.v-shortcuts > *:nth-child(3),
+.v-tiles > *:nth-child(3),
+.v-quick > *:nth-child(3) {
+  animation-delay: 48ms;
+}
+
+.v-shortcuts > *:nth-child(4),
+.v-tiles > *:nth-child(4),
+.v-quick > *:nth-child(4) {
+  animation-delay: 72ms;
+}
+
+.v-shortcuts > *:nth-child(5),
+.v-tiles > *:nth-child(5),
+.v-quick > *:nth-child(5) {
+  animation-delay: 96ms;
+}
+
+.v-shortcuts > *:nth-child(6),
+.v-tiles > *:nth-child(6),
+.v-quick > *:nth-child(6) {
+  animation-delay: 120ms;
+}
+
+.v-shortcuts > *:nth-child(7),
+.v-tiles > *:nth-child(7),
+.v-quick > *:nth-child(7) {
+  animation-delay: 144ms;
+}
+
+.v-shortcuts > *:nth-child(8),
+.v-tiles > *:nth-child(8),
+.v-quick > *:nth-child(8) {
+  animation-delay: 168ms;
+}
+
+.v-sheet__body .v-list {
+  animation: v-rise 220ms cubic-bezier(0.22, 0.7, 0.24, 1) both;
+}
+
+/* Press feedback: the target acknowledges the finger before anything else happens. */
+.v-btn,
+.v-chip,
+.v-quick__item,
+.v-iconbtn,
+.v-toolbar__btn > svg {
+  transition: transform 140ms cubic-bezier(0.22, 0.7, 0.24, 1),
+    background-color 140ms ease, border-color 140ms ease, color 140ms ease, opacity 140ms ease;
+}
+
+.v-btn:active,
+.v-chip:active,
+.v-quick__item:active {
+  transform: scale(0.96);
+}
+
+.v-iconbtn:active {
+  transform: scale(0.9);
+}
+
+.v-toolbar__btn:active > svg {
+  transform: scale(0.86);
+}
+
 /* ---------- Framework7 alignment ---------- */
 
 .list {

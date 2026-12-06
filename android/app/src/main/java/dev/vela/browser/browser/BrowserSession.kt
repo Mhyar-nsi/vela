@@ -32,6 +32,8 @@ import java.util.UUID
  * The active tab is never destroyed by the session; only an explicit close or a renderer crash
  * can remove it.
  */
+private val APP_BACKGROUND = Color.parseColor("#080A0D")
+
 class BrowserSession(
     private val activity: AppCompatActivity,
     private val events: BrowserEventManager,
@@ -411,7 +413,9 @@ class BrowserSession(
             FrameLayout.LayoutParams.MATCH_PARENT,
             FrameLayout.LayoutParams.MATCH_PARENT,
         )
-        webView.setBackgroundColor(Color.WHITE)
+        // A brand-dark canvas instead of white: a freshly created WebView used to paint a full
+        // white rectangle for a frame, which read as a blank page right after tapping on home.
+        webView.setBackgroundColor(APP_BACKGROUND)
         // Chromium draws a bright stretch glow when a page is pulled past its edge. It looked
         // like a light leaking from the top of the screen, so the effect is disabled entirely.
         webView.overScrollMode = View.OVER_SCROLL_NEVER

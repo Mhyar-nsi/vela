@@ -166,10 +166,10 @@ function Shell() {
           <motion.div
             key={screen}
             className="v-screen-motion"
-            initial={{ opacity: 0, y: 10, scale: 0.995 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 8 }}
-            transition={{ duration: 0.18, ease: [0.22, 0.7, 0.24, 1] }}
+            initial={{ opacity: 0, x: 26, y: 0 }}
+            animate={{ opacity: 1, x: 0, y: 0 }}
+            exit={{ opacity: 0, x: 16 }}
+            transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
           >
             {screen === 'tabs' ? <TabsScreen /> : null}
             {screen === 'bookmarks' ? <BookmarksScreen /> : null}

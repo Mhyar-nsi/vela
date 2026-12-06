@@ -19,6 +19,8 @@ const tab = (patch: Partial<TabMeta> = {}): TabMeta => ({
   error: null,
   desktopMode: false,
   previewDataUrl: null,
+  painted: true,
+  fromHome: false,
   suspended: false,
   ...patch,
 });

@@ -46,8 +46,16 @@ class BrowserWebViewClient(
         emitState()
     }
 
+    /**
+     * The first real frame is on screen. This is the signal the UI uses to reveal the native
+     * surface, so a page never shows up as an empty white rectangle while it loads.
+     */
     override fun onPageCommitVisible(view: WebView, url: String?) {
         pageCommitted = true
+        if (!tab.painted) {
+            tab.painted = true
+            emitState()
+        }
     }
 
     override fun onPageFinished(view: WebView, url: String?) {
@@ -55,6 +63,7 @@ class BrowserWebViewClient(
         tab.loading = false
         tab.progress = 100
         tab.title = view.title.orEmpty()
+        if (!tab.painted) tab.painted = pageCommitted
         // A page that finished painting is not a failed page, even if a request for it failed
         // earlier (this is what used to leave a red error pip on a perfectly rendered page).
         if (pageCommitted && tab.errorKind != null) tab.clearError()

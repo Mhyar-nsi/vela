@@ -65,6 +65,7 @@ export function BrowserScreen() {
   const addressFocusToken = useBrowserStore((state) => state.addressFocusToken);
   const openNewTab = useBrowserStore((state) => state.openNewTab);
   const surfaceBlocked = useBrowserStore((state) => state.surfaceBlocked);
+  const overlayVisible = useBrowserStore((state) => state.overlayVisible);
   const fullscreen = useBrowserStore((state) => state.fullscreen);
   const exitFullscreen = useBrowserStore((state) => state.exitFullscreen);
   const url = tab?.url ?? '';
@@ -79,8 +80,16 @@ export function BrowserScreen() {
   // The browser stays mounted underneath pushed screens, so its native surface has to step
   // aside or it would paint over Settings, Tabs and every other page.
   const covered = currentScreen !== 'browser' || surfaceBlocked;
+  // Android's WebView paints a blank white view as soon as it is created. Nothing is revealed
+  // until the page reports its first painted frame, so a tap never lands on an empty page.
+  const painted = Boolean(tab?.painted) || (hasPage && !tab?.loading) || Boolean(tab?.error);
+  // A load that started from home keeps the start page in place while it paints, and only steps
+  // aside once the native view has actually been given the surface — so the screen is never
+  // empty between the two.
+  const showStartPage =
+    Boolean(tab) && (!hasPage || (Boolean(tab?.fromHome) && (!painted || !overlayVisible)));
   // A page-owned fullscreen surface (video) also hides the chrome until it exits.
-  const surfaceAvailable = hasPage && !obscured && !covered && !fullscreen;
+  const surfaceAvailable = hasPage && painted && !obscured && !covered && !fullscreen;
 
   const handleRect = useCallback(
     (rect: { x: number; y: number; width: number; height: number }) => {
@@ -209,7 +218,7 @@ export function BrowserScreen() {
           {obscured && tab?.previewDataUrl ? (
             <img className="v-surface__freeze" src={tab.previewDataUrl} alt="" aria-hidden="true" />
           ) : null}
-          {!hasPage && tab ? (
+          {showStartPage && tab ? (
             <StartPage
               onNavigate={(input) => void navigate(input)}
               onOpenMenu={() => void openMenu()}
