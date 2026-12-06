@@ -34,6 +34,45 @@ jobs:
           gh release download --pattern '*.apk' --dir site/downloads --clobber || true
           apk=$(find site/downloads -name '*.apk' | head -n 1)
           if [ -n "$apk" ]; then mv "$apk" site/downloads/vela.apk; fi
+
+      # The download button must never point at a 404. When no release carries an APK yet, a
+      # debug-signed build is produced here so the page always offers something installable.
+      - name: Check whether the release provided an APK
+        id: apk
+        run: |
+          if [ -s site/downloads/vela.apk ]; then
+            echo "needs=0" >> "$GITHUB_OUTPUT"
+          else
+            echo "needs=1" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-node@v4
+        if: steps.apk.outputs.needs == '1'
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        if: steps.apk.outputs.needs == '1'
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v3
+        if: steps.apk.outputs.needs == '1'
+
+      - name: Assemble the download APK
+        if: steps.apk.outputs.needs == '1'
+        run: |
+          npm ci
+          npm run build
+          npx cap sync android
+          cd android && ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../site/downloads/vela.apk
+
+      - name: Check the download page
+        run: |
+          test -s site/downloads/vela.apk || { echo "site/downloads/vela.apk is missing"; exit 1; }
           ls -la site/downloads
 
       - uses: actions/configure-pages@v5
