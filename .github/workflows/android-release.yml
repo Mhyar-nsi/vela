@@ -61,7 +61,9 @@ jobs:
           fi
 
       - name: Assemble release
-        run: cd android && ./gradlew assembleRelease --no-daemon
+        run: |
+          chmod +x android/gradlew
+          cd android && ./gradlew assembleRelease --no-daemon
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
