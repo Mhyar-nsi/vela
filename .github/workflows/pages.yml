@@ -58,7 +58,8 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      - uses: android-actions/setup-android@v3
+      # v3 shells out to the removed `sdkmanager tools` package and fails before any build step.
+      - uses: android-actions/setup-android@v4
         if: steps.apk.outputs.needs == '1'
 
       - name: Assemble the download APK
